@@ -1,0 +1,122 @@
+/* The only look a button can have: one height and one radius, four variants. */
+:host {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--h);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  font: 600 14px var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+:host([data-variant='primary']) {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+:host([data-variant='primary']:hover:not(:disabled)) {
+  background: var(--primary-hover);
+}
+
+:host([data-variant='secondary']) {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+:host([data-variant='secondary']:hover:not(:disabled)) {
+  background: var(--hover);
+}
+
+:host([data-variant='danger']) {
+  border-color: var(--danger-line);
+  background: var(--surface);
+  color: var(--danger);
+}
+
+:host([data-variant='danger']:hover:not(:disabled)) {
+  background: var(--danger-soft);
+}
+
+:host([data-variant='ghost']) {
+  background: transparent;
+  color: var(--accent-ink);
+}
+
+:host([data-variant='ghost']:hover:not(:disabled)) {
+  background: var(--accent-soft);
+}
+
+/* On the dark bar at the top. */
+:host([data-variant='inverse']) {
+  border-color: rgb(251 247 240 / 35%);
+  background: transparent;
+  color: var(--on-bar);
+}
+
+:host([data-variant='inverse']:hover:not(:disabled)) {
+  background: rgb(255 255 255 / 10%);
+}
+
+:host([data-variant='inverse']:focus-visible) {
+  outline-color: var(--focus-on-bar);
+}
+
+/* Off, but still readable: it must not look broken. */
+:host(:disabled) {
+  border-color: var(--line);
+  background: var(--hover);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+:host([aria-busy='true']) {
+  cursor: progress;
+}
+
+.spin {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent-strong);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

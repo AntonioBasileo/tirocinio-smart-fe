@@ -1,0 +1,56 @@
+name: Changelog
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+jobs:
+  changelog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      VERSION: 2.14.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download git-cliff
+        env:
+          SHA512: 26d1f7c8ea2400f2ccb0b2e7f321635f600b583bf4cd1f7afaa5e8c24068ad1088a2504e0a4d9f4333d4bb20a80329327d9462634343ee3af91e1a7fbdc6f18a
+        run: |
+          cd "$RUNNER_TEMP"
+          archive="git-cliff-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl --silent --show-error --fail --location --output "$archive" \
+            "https://github.com/orhun/git-cliff/releases/download/v$VERSION/$archive"
+          echo "$SHA512  $archive" | sha512sum --check
+          tar -xzf "$archive"
+
+      - name: Rebuild CHANGELOG.md
+        run: |
+          "$RUNNER_TEMP/git-cliff-$VERSION/git-cliff" --offline --no-exec \
+            --config .git-cliff/cliff.toml --output CHANGELOG.md
+
+      # A push made with this token does not start workflows again, so no loop.
+      - name: Commit CHANGELOG.md if it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs(changelog): update CHANGELOG.md"
+          gh auth setup-git
+          git push

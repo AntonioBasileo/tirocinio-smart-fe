@@ -1,0 +1,314 @@
+@if (!fromMenu()) {
+  <a class="back" appButton="ghost" icon="arrow-left" routerLink="/tirocini">Torna ai tirocini</a>
+}
+<app-page-header heading="Registro presenze" kicker="Tirocinio">
+  @if (item(); as of) {
+    <p subtitle>
+      {{ of.student.firstName }} {{ of.student.lastName }} · {{ of.offer.title }} ·
+      {{ of.company.name }}
+    </p>
+  }
+  <button
+    type="button"
+    appButton
+    icon="download"
+    [disabled]="!data() || !item()"
+    [busy]="exporting()"
+    (click)="export()"
+  >
+    Esporta in Excel
+  </button>
+  @if (canWrite()) {
+    <button type="button" appButton="primary" icon="plus" (click)="editing.set(null)">
+      Registra presenza
+    </button>
+  }
+</app-page-header>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+<app-state [resource]="shown()" (retry)="retry()" />
+
+@if (interrupted()) {
+  <p class="notice warning">
+    <strong>
+      Tirocinio interrotto il {{ item()!.interruptedAt | date: 'd MMM y' }}: il registro si può solo
+      leggere.
+    </strong>
+    <br />
+    Motivo: {{ item()!.interruptionReason }}
+  </p>
+}
+
+@if (data(); as data) {
+  <div class="split">
+    <section class="card summary" aria-label="Conteggio delle ore">
+      @if (figures(); as figures) {
+        <div class="hours">
+          <div
+            class="ring"
+            [style.--approved]="figures.approved + '%'"
+            [style.--logged]="figures.logged + '%'"
+          >
+            <p>
+              <strong>{{ data.loggedMinutes | duration }}</strong> svolte
+            </p>
+          </div>
+          <p class="muted">
+            su <strong>{{ data.requiredMinutes | duration }}</strong> monte ore
+          </p>
+          <progress
+            class="visually-hidden"
+            aria-label="Ore svolte sul monte ore"
+            [max]="data.requiredMinutes"
+            [value]="data.loggedMinutes"
+          ></progress>
+        </div>
+        <ul class="parts">
+          <li class="approved">
+            <strong>{{ data.approvedMinutes | duration }}</strong>&ngsp;
+            <span>approvate dall’azienda</span>
+          </li>
+          <li class="pending">
+            <strong>{{ figures.pending | duration }}</strong> <span>da approvare</span>
+          </li>
+          <li class="missing">
+            <strong>{{ figures.missing | duration }}</strong> <span>mancanti</span>
+          </li>
+        </ul>
+      }
+      @if (data.finalApproval) {
+        <p class="notice success">
+          Registro approvato dal professore il
+          {{ data.finalApproval.approvedAt | date: 'd MMM y' }}.
+        </p>
+      } @else if (data.loggedMinutes >= data.requiredMinutes) {
+        <p class="notice success">Monte ore raggiunto.</p>
+      }
+      @if (isProfessor && !data.finalApproval && !interrupted()) {
+        <div class="actions final">
+          <button
+            type="button"
+            appButton="primary"
+            icon="check"
+            [disabled]="!approvable() || busy()"
+            (click)="confirmingFinal.set(data.approvedMinutes)"
+          >
+            Approva il registro
+          </button>
+          @if (!approvable()) {
+            <span class="muted">
+              Disponibile quando l’azienda ha approvato tutte le giornate e il monte ore è
+              raggiunto.
+            </span>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="days">
+      @if (canApprove() && pendingCount()) {
+        <div class="actions bulk">
+          <button type="button" appButton (click)="chooseAll()">
+            Seleziona tutte le {{ pendingCount() }} da approvare
+          </button>
+          <button
+            type="button"
+            appButton="primary"
+            icon="check"
+            [disabled]="!chosen().size || busy()"
+            (click)="approveChosen()"
+          >
+            Approva selezionate ({{ chosen().size }})
+          </button>
+        </div>
+      }
+
+      @if (data.entries.length) {
+        <div class="months">
+          @for (month of months(); track month.first) {
+            <section class="card flush">
+              <div class="month">
+                <h2>{{ month.first | date: 'MMMM y' }}</h2>
+                <span class="muted">{{ month.minutes | duration }} nel mese</span>
+              </div>
+              <table
+                class="table"
+                [class.pickable]="canApprove()"
+                [attr.aria-label]="'Giornate registrate, ' + (month.first | date: 'MMMM y')"
+              >
+                <thead>
+                  <tr>
+                    @if (canApprove()) {
+                      <th scope="col" class="col-pick">
+                        <span class="visually-hidden">Seleziona</span>
+                      </th>
+                    }
+                    <th scope="col" class="col-date">Data</th>
+                    <th scope="col" class="col-time">Orario</th>
+                    <th scope="col">Attività svolta</th>
+                    <th scope="col" class="col-hours">Ore</th>
+                    <th scope="col" class="col-state">Stato</th>
+                    <th scope="col" class="col-actions">
+                      <span class="visually-hidden">Azioni</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (entry of month.entries; track entry.id) {
+                    <tr>
+                      @if (canApprove()) {
+                        <td [class.none]="entry.status !== 'PENDING'">
+                          @if (entry.status === 'PENDING') {
+                            <label class="pick">
+                              <input
+                                type="checkbox"
+                                [checked]="chosen().has(entry.id)"
+                                [attr.aria-label]="
+                                  'Seleziona il ' +
+                                  (entry.date | date: 'd MMMM') +
+                                  ' dalle ' +
+                                  entry.startTime
+                                "
+                                (change)="toggle(entry.id)"
+                              />
+                            </label>
+                          }
+                        </td>
+                      }
+                      <td class="date wide">{{ entry.date | date: 'EEE d MMM' }}</td>
+                      <td class="time wide">{{ entry.startTime }}–{{ entry.endTime }}</td>
+                      <td class="activity wide">
+                        <div>
+                          {{ entry.activity }}
+                          @if (entry.createdBy.role === 'PROFESSOR') {
+                            <span class="muted"
+                              >Inserita dal prof. {{ entry.createdBy.lastName }}</span
+                            >
+                          }
+                          @if (canWrite() && firstDay() && entry.date < firstDay()!) {
+                            <span class="muted">Precedente all’inizio del tirocinio</span>
+                          }
+                          @if (entry.rejectionReason) {
+                            <span class="reason">Respinta: {{ entry.rejectionReason }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td>{{ entry.minutes | duration }}</td>
+                      <td>
+                        <app-badge [tone]="tones[labels[entry.status].tone]">
+                          {{ labels[entry.status].label }}
+                        </app-badge>
+                      </td>
+                      <td class="row-actions">
+                        @if (canWrite() && entry.status !== 'APPROVED') {
+                          <button
+                            type="button"
+                            appIconButton
+                            icon="pencil"
+                            [label]="
+                              'Modifica ' +
+                              ('la giornata del ' +
+                                (entry.date | date: 'd MMMM') +
+                                ' dalle ' +
+                                entry.startTime)
+                            "
+                            (click)="editing.set(entry)"
+                          ></button>
+                          <button
+                            type="button"
+                            appIconButton="danger"
+                            icon="trash"
+                            [label]="
+                              'Elimina ' +
+                              ('la giornata del ' +
+                                (entry.date | date: 'd MMMM') +
+                                ' dalle ' +
+                                entry.startTime)
+                            "
+                            (click)="deleting.set(entry)"
+                          ></button>
+                        }
+                        @if (canApprove() && entry.status === 'PENDING') {
+                          <button
+                            type="button"
+                            appButton="danger"
+                            icon="x"
+                            (click)="rejecting.set(entry)"
+                          >
+                            Respingi&ngsp;<span class="visually-hidden"
+                              >la giornata del {{ entry.date | date: 'd MMMM' }} dalle
+                              {{ entry.startTime }}</span
+                            >
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </section>
+          }
+        </div>
+      } @else {
+        <app-empty-state icon="register" heading="Nessuna giornata registrata." />
+      }
+    </div>
+  </div>
+}
+
+@if (editing() !== undefined) {
+  <app-entry-dialog
+    [internshipId]="id()"
+    [entry]="editing() ?? null"
+    [firstDay]="firstDay()"
+    (saved)="changed()"
+    (closed)="editing.set(undefined)"
+  />
+}
+@if (rejecting(); as entry) {
+  <app-reason-dialog
+    heading="Respingi la giornata"
+    [error]="refusal()"
+    [initial]="keptReason()?.id === entry.id ? keptReason()!.text : ''"
+    (confirmed)="reject(entry, $event)"
+    (closed)="abandon()"
+  />
+}
+@if (deleting(); as entry) {
+  <app-dialog #dialog heading="Elimina la giornata" (closed)="deleting.set(null)">
+    <p>
+      Eliminare la voce del {{ entry.date | date: 'd MMMM y' }}, {{ entry.startTime }}-{{
+        entry.endTime
+      }}?
+    </p>
+    <div class="window-foot">
+      <button type="button" appButton [disabled]="dialog.locked()" (click)="dialog.close()">
+        Annulla
+      </button>
+      <button type="button" appButton="danger" icon="trash" (click)="remove(entry)">Elimina</button>
+    </div>
+  </app-dialog>
+}
+@if (confirmingFinal() !== null) {
+  <app-dialog #dialog heading="Approva il registro" (closed)="confirmingFinal.set(null)">
+    <p>
+      Stai approvando {{ confirmingFinal()! | duration }}. L’approvazione conclude il tirocinio e il
+      registro non si potrà più modificare.
+    </p>
+    <div class="window-foot">
+      <button type="button" appButton [disabled]="dialog.locked()" (click)="dialog.close()">
+        Annulla
+      </button>
+      <button
+        type="button"
+        appButton="primary"
+        icon="check"
+        (click)="approveAll(confirmingFinal()!)"
+      >
+        Approva
+      </button>
+    </div>
+  </app-dialog>
+}

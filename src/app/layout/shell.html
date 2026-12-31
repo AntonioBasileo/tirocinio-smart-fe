@@ -1,0 +1,164 @@
+@if (removed()) {
+  <main class="removed">
+    <div class="card">
+      <h1 #removedTitle tabindex="-1">L’accesso è scaduto</h1>
+      <p>I dati sono stati rimossi da questa pagina.</p>
+      <button type="button" appButton="primary" icon="key" (click)="signInAgain()">
+        Accedi di nuovo
+      </button>
+    </div>
+  </main>
+} @else {
+  <a class="skip" href="#content" (click)="skipToContent($event, content)">Salta al contenuto</a>
+  <div class="bar">
+    <div class="in">
+      <app-logo inverse />
+      <nav aria-label="Notifiche">
+        <a
+          appIconButton="inverse"
+          icon="bell"
+          [label]="bellLabel()"
+          [count]="notifications.count()"
+          [routerLink]="notificationsPath"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+        ></a>
+      </nav>
+      @if (user(); as user) {
+        @if (narrow()) {
+          <button
+            type="button"
+            appIconButton="inverse"
+            icon="menu"
+            label="Apri il menu"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="menuOpen()"
+            (click)="menuOpen.set(true)"
+          ></button>
+        } @else {
+          <div class="account">
+            <app-avatar [person]="user" onBar />
+            <p>
+              <strong>{{ user.firstName }} {{ user.lastName }}</strong>
+              <span>{{ roles[user.role] }}</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            appIconButton="inverse"
+            icon="key"
+            label="Cambia password"
+            (click)="changePassword()"
+          ></button>
+          <button
+            type="button"
+            appIconButton="inverse"
+            icon="logout"
+            label="Esci"
+            (click)="logout()"
+          ></button>
+        }
+      }
+    </div>
+  </div>
+
+  @if (!narrow()) {
+    <div class="tabs">
+      <nav aria-label="Principale">
+        @for (item of tabs(); track item.path) {
+          <a
+            class="item"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+          >
+            <app-icon [name]="item.icon" />
+            {{ item.label }}
+            @if (item.ai) {
+              <span class="ai">IA</span>
+            }
+          </a>
+        }
+      </nav>
+    </div>
+  }
+
+  <main #content id="content" tabindex="-1">
+    <app-session-warning />
+    @if (logoutError()) {
+      <p class="notice warning" role="alert">{{ logoutError() }}</p>
+    }
+    <div role="status">
+      @if (passwordChanged()) {
+        <p class="notice success">Password cambiata.</p>
+      }
+      @if (notice(); as notice) {
+        <p class="notice reached">
+          <app-icon name="bell" />
+          <span>{{ notice.text }}</span>
+          <a [routerLink]="notificationsPath">
+            Vedi le notifiche ({{ notifications.count() }} da leggere)
+          </a>
+        </p>
+      }
+    </div>
+    <router-outlet />
+  </main>
+
+  @if (narrow() && menuOpen() && user(); as user) {
+    <dialog
+      #drawer
+      class="drawer"
+      aria-label="Menu"
+      (close)="menuOpen.set(false)"
+      (click)="closeOnBackdrop($event, drawer)"
+    >
+      <div class="panel">
+        <div class="drawer-head">
+          <app-avatar [person]="user" onBar />
+          <p>
+            <strong>{{ user.firstName }} {{ user.lastName }}</strong>
+            <span>{{ roles[user.role] }}</span>
+          </p>
+          <button
+            type="button"
+            appIconButton="inverse"
+            icon="x"
+            label="Chiudi il menu"
+            (click)="drawer.close()"
+          ></button>
+        </div>
+        <nav aria-label="Principale">
+          @for (item of drawerItems(); track item.path) {
+            <a
+              class="item"
+              [routerLink]="item.path"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+            >
+              <app-icon [name]="item.icon" />
+              {{ item.label }}
+              @if (item.ai) {
+                <span class="ai">IA</span>
+              }
+              @if (item.path === notificationsPath && notifications.count()) {
+                <span class="count">
+                  {{ notifications.count() }} <span class="visually-hidden">da leggere</span>
+                </span>
+              }
+            </a>
+          }
+        </nav>
+        <div class="drawer-foot">
+          <button type="button" appButton icon="key" (click)="changePassword()">
+            Cambia password
+          </button>
+          <button type="button" appButton icon="logout" (click)="logout()">Esci</button>
+        </div>
+      </div>
+    </dialog>
+  }
+  @if (changingPassword()) {
+    <app-password-dialog (closed)="changingPassword.set(false)" />
+  }
+}

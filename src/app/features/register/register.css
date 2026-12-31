@@ -1,0 +1,226 @@
+.back {
+  margin-bottom: 8px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px 24px;
+  align-items: start;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px 32px;
+}
+
+.summary p,
+.month h2 {
+  margin: 0;
+}
+
+.hours {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--primary) var(--approved),
+    #d9583a var(--approved) var(--logged),
+    var(--hover) var(--logged)
+  );
+}
+
+.ring p {
+  display: grid;
+  place-content: center;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: var(--surface);
+  text-align: center;
+  color: var(--muted);
+}
+
+.ring strong {
+  color: var(--ink);
+  font: 600 28px/1.1 var(--font-display);
+  text-wrap: balance;
+}
+
+.parts {
+  flex: 1 1 210px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The figure is read first and shown last: label on the left, hours on the right. */
+.parts li {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.parts li strong {
+  white-space: nowrap;
+}
+
+.parts li span {
+  flex: 1;
+  color: var(--muted);
+}
+
+.parts li span::first-letter {
+  text-transform: uppercase;
+}
+
+.parts li::after {
+  content: '';
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--primary);
+}
+
+.parts .pending::after {
+  background: #d9583a;
+}
+
+.parts .missing::after {
+  border: 1px solid var(--control);
+  background: var(--hover);
+}
+
+.days,
+.months {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.month {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 16px 16px 10px;
+  border-bottom: 2px solid var(--line);
+}
+
+.month h2 {
+  font: 600 22px var(--font-display);
+}
+
+.month h2::first-letter {
+  text-transform: uppercase;
+}
+
+.date {
+  font: 600 16px var(--font-display);
+  white-space: nowrap;
+}
+
+.time {
+  white-space: nowrap;
+}
+
+.summary > .notice,
+.final {
+  flex-basis: 100%;
+}
+
+.final {
+  align-items: center;
+}
+
+.activity {
+  overflow-wrap: anywhere;
+}
+
+.activity span {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.activity .reason {
+  color: var(--danger);
+}
+
+.pick {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.pick input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+
+/* Every month has its own table: fixed columns keep them aligned. */
+@media (min-width: 1001px) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .col-pick {
+    width: 56px;
+  }
+
+  .col-date {
+    width: 112px;
+  }
+
+  .col-time {
+    width: 124px;
+  }
+
+  .col-hours {
+    width: 88px;
+  }
+
+  .col-state {
+    width: 154px;
+  }
+
+  .col-actions {
+    width: 112px;
+  }
+
+  .pickable .col-actions {
+    width: 140px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .split {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1000px) {
+  td.none {
+    display: none;
+  }
+}

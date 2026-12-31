@@ -1,0 +1,247 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.removed {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip:focus {
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 8px 12px;
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.bar {
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.bar .in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1240px;
+  min-height: 64px;
+  margin: auto;
+  padding: 8px 28px;
+}
+
+.bar app-logo {
+  margin-right: auto;
+}
+
+.bar a.active {
+  border-color: var(--on-bar);
+  background: rgb(255 255 255 / 16%);
+}
+
+.account,
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.account p,
+.drawer-head p {
+  min-width: 0;
+  margin: 0;
+}
+
+.account span,
+.drawer-head p span {
+  display: block;
+  color: var(--on-bar-muted);
+  font-size: 12.5px;
+}
+
+.account strong {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tabs {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.tabs nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 1240px;
+  margin: auto;
+  padding: 0 16px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tabs .item:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tabs .item.active {
+  border-bottom-color: #d9583a;
+  color: var(--accent-ink);
+}
+
+.ai,
+.count {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ai {
+  background: var(--ai-soft);
+  color: var(--ai-ink);
+}
+
+.count {
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 1240px;
+  margin: auto;
+  padding: 32px 28px 56px;
+}
+
+main:focus {
+  outline: none;
+}
+
+.reached {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.reached span {
+  flex: 1 1 240px;
+}
+
+.drawer {
+  width: min(320px, 88vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.drawer::backdrop {
+  background: rgb(14 18 30 / 55%);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.drawer-head {
+  padding: 14px 16px;
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.drawer-head p {
+  flex: 1;
+}
+
+.drawer nav {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+}
+
+.drawer .item {
+  gap: 14px;
+  height: 48px;
+  border: 0;
+  border-radius: var(--r);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.drawer .item.active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 3px 0 0 #d9583a;
+}
+
+.drawer .item .ai,
+.drawer .item .count {
+  margin-left: auto;
+}
+
+.drawer-foot {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .bar .in {
+    gap: 8px;
+    padding: 8px 14px;
+  }
+
+  main {
+    padding: 20px 14px 40px;
+  }
+}
+
+/* The narrowest phones, less a scrollbar that takes room: name, bell and menu stay in one line. */
+@media (max-width: 359px) {
+  .bar .in {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .bar app-logo {
+    --logo-size: 17px;
+  }
+}

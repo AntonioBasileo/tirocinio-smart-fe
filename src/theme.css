@@ -1,0 +1,736 @@
+/*
+ * Tokens and common styles of the «Ateneo» look: cards, tables, forms, dialogs, menus of choices.
+ * Buttons are not here on purpose: they exist only as the components of shared/button.ts.
+ * The fonts come with the application, under the licences in public/licenses.
+ */
+
+:root {
+  --canvas: #f7f3ec;
+  --surface: #fffdf9;
+  --ink: #1c2424;
+  --muted: #55605f;
+  --line: #e4dccd;
+  --line-strong: #c9beaa;
+  /* The border of a control has to reach 3:1 on the surface. */
+  --control: #7d7564;
+  --hover: #f1ebdf;
+
+  --primary: #0e5a5c;
+  --primary-hover: #0a4446;
+  --on-primary: #fff;
+  --accent-soft: #ddedea;
+  --accent-ink: #0b4c4e;
+  --accent-strong: #b8472c;
+  --coral: #f0785a;
+  --kicker: #a23e25;
+  --focus: #b8472c;
+  --bar: #0e4f52;
+  --on-bar: #fbf7f0;
+  --on-bar-muted: #bfd8d6;
+  --focus-on-bar: #ffc6b5;
+
+  --ai-soft: #fce5dd;
+  --ai-ink: #8c321b;
+  --ok: #22633a;
+  --ok-soft: #e3f0df;
+  --warn: #7a4d00;
+  --warn-soft: #faebcb;
+  --danger: #a3271b;
+  --danger-soft: #fbe7e2;
+  --danger-line: #ebc3ba;
+
+  --h: 40px;
+  --r: 6px;
+  --card-r: 8px;
+
+  --font: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Source Serif 4 Variable', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 14px/1.5 var(--font);
+  /* Long names and addresses break instead of widening the page. */
+  overflow-wrap: break-word;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: var(--accent-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  line-height: 1.2;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Cards and grids. */
+.card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--card-r);
+  background: var(--surface);
+}
+
+.card.flush {
+  padding: 0;
+}
+
+.card p {
+  margin: 6px 0;
+}
+
+.card h2,
+.card h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+/* Cards of the same row end their actions at the same height. */
+.grid > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* Buttons next to each other are as large as each other, whatever they say. */
+.actions > [data-variant]:not([title]) {
+  flex: 0 0 min(260px, 100%);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--card-r) var(--card-r) 0 0;
+  background: var(--hover);
+}
+
+/*
+ * Tables. Below 1000px each row becomes a small card, so that nothing scrolls sideways and no
+ * action is cut. A cell says the name of its column with `data-label`.
+ */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table tbody tr:hover {
+  background: var(--hover);
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table .row-actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table .row-actions > * + * {
+  margin-left: 8px;
+}
+
+@media (max-width: 1000px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table th,
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .table tbody th,
+  .table td.wide {
+    flex: 1 0 100%;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .table .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    width: auto;
+    margin-left: auto;
+  }
+
+  .table .row-actions > * + * {
+    margin-left: 0;
+  }
+
+  .table .row-actions:empty {
+    display: none;
+  }
+}
+
+/* Forms: a field is a `.field` with its label, its control and what is said about it. */
+.form,
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.form {
+  gap: 16px;
+}
+
+.field {
+  gap: 6px;
+}
+
+.field label,
+.label,
+legend {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: var(--h);
+  padding: 0 12px;
+  border: 1px solid var(--control);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+textarea.input {
+  height: auto;
+  min-height: 96px;
+  padding-block: 10px;
+  resize: vertical;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.filters .input {
+  width: auto;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+
+.hint,
+.error {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* One choice among a few, as radio buttons that look like a single control. */
+fieldset.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented legend {
+  margin-bottom: 6px;
+}
+
+.segmented label {
+  position: relative;
+  flex: 1 1 0;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segmented span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--h);
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  cursor: pointer;
+}
+
+.segmented input:checked + span {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .segmented app-icon {
+    display: none;
+  }
+}
+
+/* Too narrow for the three in a row with the same width: one under the other. */
+@media (max-width: 374px) {
+  .segmented label {
+    flex-basis: 100%;
+  }
+}
+
+/* Dialogs: a head and a foot that stay, and a body that scrolls between them. */
+dialog.window {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--card-r);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 45%);
+}
+
+dialog.window[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.window::backdrop {
+  background: rgb(14 18 30 / 55%);
+}
+
+.window-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.window-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.window-head p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.window-body {
+  flex: 1;
+  overflow: auto;
+  padding: 20px 24px;
+}
+
+/* The last thing in the body of a window: it stays in sight while the rest scrolls. */
+.window-foot {
+  position: sticky;
+  bottom: -20px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+  margin: 4px -24px -20px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.window-body app-frozen > fieldset > p:first-of-type {
+  margin-top: 0;
+}
+
+/* Notices. */
+.notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--primary);
+  border-radius: var(--r);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.notice.warning {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.notice.success {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.field > p {
+  margin: 0;
+}
+
+.form > p {
+  margin: 0;
+}
+
+.card.flush > .filters:last-child {
+  border-bottom: 0;
+  border-radius: var(--card-r);
+}
+
+/* A control with an icon inside, or with its button next to it. */
+.control {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+
+.control > app-icon {
+  position: absolute;
+  top: calc(var(--h) / 2 - 9px);
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.control > app-icon + .input {
+  padding-left: 40px;
+}
+
+/* Data about something, such as the level of an offer, and its skills. */
+.tags,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  border: 1px solid var(--line-strong);
+}
+
+.chip {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.chip.soft-skill {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.chip button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: -8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  --icon-size: 13px;
+}
+
+/* Safari on the iPhone enlarges the page on a field whose text is smaller than 16px. */
+@media (pointer: coarse), (max-width: 600px) {
+  input:not([type='radio'], [type='checkbox']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Under a finger the cross is as large as the other things to touch, and its label with it. */
+@media (pointer: coarse), (max-width: 599px) {
+  .chip:has(button) {
+    min-height: 44px;
+    padding-block: 0;
+  }
+
+  .chip button {
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+  }
+}
+
+progress {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--hover);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+
+progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 99px;
+}
+
+progress::-moz-progress-bar {
+  background: var(--primary);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.who strong {
+  font: 600 16px/1.3 var(--font-display);
+}
+
+.who > div {
+  min-width: 0;
+}
+
+.who .muted {
+  display: block;
+  font-family: var(--font);
+  font-weight: 400;
+}
+
+/* Pages without the menu. */
+.auth {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 28px 16px;
+  background: linear-gradient(var(--bar) 0 46%, var(--canvas) 46%);
+}
+
+.auth > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(440px, 100%);
+  padding: 32px;
+  border-top: 6px solid #d9583a;
+  box-shadow: 0 24px 60px -24px rgb(10 40 40 / 40%);
+}
+
+.auth app-logo {
+  align-self: center;
+}
+
+.auth h1,
+.auth p {
+  margin: 0;
+  text-align: center;
+}
+
+.auth h1 {
+  font-size: 30px;
+}
+
+.auth .kicker {
+  color: var(--kicker);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* The search takes what the filters next to it leave. */
+.filters .control.search {
+  flex: 1 1 320px;
+  max-width: 520px;
+}
+
+.filters .control.search .input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .filters > .input,
+  .filters > .control {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
+
+/* On the phone the buttons with text that are next to each other have the same width. */
+@media (max-width: 600px) {
+  .actions > [data-variant]:not([title]),
+  .table .row-actions > [data-variant]:not([title]) {
+    flex: 1 1 100%;
+  }
+
+  .table td.row-actions {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --h: 44px;
+  }
+
+  .window-head,
+  .window-body {
+    padding-inline: 16px;
+  }
+
+  .window-foot {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

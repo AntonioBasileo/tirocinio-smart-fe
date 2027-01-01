@@ -1,0 +1,23 @@
+# Everything is left out, then only what the production build needs is let in.
+*
+!package.json
+!package-lock.json
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!nginx.conf
+!src
+# One by one: nothing else that ends up in public/ enters the image. A new file goes here too.
+!public/branding/ente.json
+!public/branding/logo.png
+!public/branding/icon.png
+!public/licenses/*-OFL.txt
+
+# The demo and the tests are not part of the application.
+src/demo
+src/testing
+src/main.demo.ts
+**/*.spec.ts
+
+**/.DS_Store
+**/.env*

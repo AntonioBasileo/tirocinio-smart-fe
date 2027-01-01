@@ -6,7 +6,7 @@ import { filter } from 'rxjs';
 import { Api } from '../../core/api';
 import { errorMessage, isOutOfDate } from '../../core/http';
 import { Internship, InternshipStatus } from '../../core/models';
-import { canDecide } from '../../core/permissions';
+import { canDecide, hasStarted, isWaiting } from '../../core/permissions';
 import { Session } from '../../core/session';
 import { DurationPipe, INTERNSHIP_STATUS } from '../../shared/format';
 import { Avatar } from '../../shared/avatar';
@@ -19,10 +19,10 @@ import { keepFocus } from '../../shared/keep-focus';
 import { Writes } from '../../core/writes';
 
 const TITLES = {
-  STUDENT: ['Il mio tirocinio', 'Le tue richieste e il tirocinio in corso.'],
-  PROFESSOR: ['Tirocini', 'Gli studenti che hanno scelto un tirocinio con te.'],
-  COMPANY: ['Tirocinanti', 'Le richieste da valutare e gli studenti in azienda.'],
-  ADMIN: ['Tirocini', 'I tirocini degli studenti.'],
+  TRAINEE: ['Il mio tirocinio', 'Le tue richieste e il tirocinio in corso.'],
+  PROMOTER_TUTOR: ['Tirocini', 'I tirocini di chi ti ha scelto come tutor promotore.'],
+  HOST_TUTOR: ['Tirocinanti', 'Le richieste da valutare e i tirocini sulle tue offerte.'],
+  ADMIN: ['Tirocini', 'Tutti i tirocini.'],
 };
 
 /** The internships that concern the logged-in user. */
@@ -75,11 +75,10 @@ export class Internships {
   protected readonly title = TITLES[this.role];
   protected readonly labels = INTERNSHIP_STATUS;
   protected readonly tones = BADGE_TONES;
-  /** The company does not see the requests that the professor has not approved yet. */
-  protected readonly statuses = Object.entries(INTERNSHIP_STATUS).filter(
-    ([status]) => this.role !== 'COMPANY' || status !== 'PENDING_PROFESSOR',
-  );
+  protected readonly statuses = Object.entries(INTERNSHIP_STATUS);
   protected readonly canDecide = canDecide;
+  protected readonly isWaiting = isWaiting;
+  protected readonly hasStarted = hasStarted;
   protected readonly size = 12;
 
   /** The admin starts from the active ones. */

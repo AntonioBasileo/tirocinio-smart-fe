@@ -28,7 +28,7 @@ async function reload(page: TestPage, data: Register, of: Partial<Internship> = 
 describe('register: hours', () => {
   it('counts logged, approved and required hours, and shows the reasons and the author', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([
         entry({ id: 'e-1', ...APPROVED }),
         entry({ id: 'e-2', startTime: '14:00', endTime: '15:30', minutes: 90 }),
@@ -37,21 +37,21 @@ describe('register: hours', () => {
           date: '2026-03-11',
           status: 'REJECTED',
           rejectionReason: 'Eri assente',
-          createdBy: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi', role: 'PROFESSOR' },
+          createdBy: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi', role: 'PROMOTER_TUTOR' },
         }),
       ]),
     );
     expect(page.text).toContain('5 h 30 min svolte');
-    expect(page.text).toContain('4 h approvate dall’azienda');
+    expect(page.text).toContain('4 h approvate dal tutor ospitante');
     expect(page.text).toContain('300 h monte ore');
     expect(page.text).toContain('Respinta: Eri assente');
-    expect(page.text).toContain('Inserita dal prof. Bianchi');
+    expect(page.text).toContain('Inserita dal tutor promotore Bianchi');
     expect(page.text).not.toContain('Monte ore raggiunto');
   });
 
   it('says that the required hours are reached on the logged ones', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([entry({ minutes: 240 })], { requiredMinutes: 240 }),
     );
     expect(page.text).toContain('Monte ore raggiunto.');
@@ -76,7 +76,7 @@ describe('register: months', () => {
 
   it('have a table each, the latest first, also across the years', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([
         day('a', '2025-01-15', 60),
         day('b', '2025-11-30', 60),
@@ -97,7 +97,7 @@ describe('register: months', () => {
 
   it('are not the same one a year apart', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([day('a', '2025-03-10', 60), day('b', '2026-03-10', 120)]),
       { startedAt: '2025-03-05T09:00:00Z' },
     );
@@ -109,7 +109,7 @@ describe('register: months', () => {
 
   it('do not count the hours of the days rejected, which stay in the table', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([
         day('a', '2026-02-10', 240, { status: 'REJECTED', rejectionReason: 'No' }),
         day('b', '2026-03-10', 240, APPROVED),
@@ -124,14 +124,14 @@ describe('register: months', () => {
   });
 
   it('are in Italy those of the date, wherever the browser is', async () => {
-    const page = await open('PROFESSOR', register([day('a', '2026-03-01', 60)]));
+    const page = await open('PROMOTER_TUTOR', register([day('a', '2026-03-01', 60)]));
     expect(months(page).map(({ name }) => name)).toEqual(['Giornate registrate, marzo 2026']);
     expect(page.root.querySelector('tbody tr')!.textContent).toMatch(/dom 1 mar/);
   });
 
-  it('are chosen together by the company, whatever their month', async () => {
+  it('are chosen together by the host tutor, whatever their month', async () => {
     const page = await open(
-      'COMPANY',
+      'HOST_TUTOR',
       register([day('a', '2026-02-10', 60), day('b', '2026-03-10', 60)]),
     );
     await page.click('Seleziona tutte le 2 da approvare');
@@ -155,7 +155,7 @@ describe('register: where the hours are', () => {
 
   it('divides the hours of the internship, without those rejected', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register(
         [
           entry({ id: 'a', ...APPROVED }),
@@ -166,7 +166,7 @@ describe('register: where the hours are', () => {
       ),
     );
     expect(figures(page)).toEqual([
-      '4 h approvate dall’azienda',
+      '4 h approvate dal tutor ospitante',
       '1 h 30 min da approvare',
       '4 h 30 min mancanti',
     ]);
@@ -176,25 +176,109 @@ describe('register: where the hours are', () => {
 
   it('never misses less than nothing', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([entry({ ...APPROVED, minutes: 700 })], { requiredMinutes: 600 }),
     );
     expect(figures(page)).toEqual([
-      '11 h 40 min approvate dall’azienda',
+      '11 h 40 min approvate dal tutor ospitante',
       '0 h da approvare',
       '0 h mancanti',
     ]);
   });
 
   it('misses everything at the start', async () => {
-    const page = await open('STUDENT', register([], { requiredMinutes: 600 }));
+    const page = await open('TRAINEE', register([], { requiredMinutes: 600 }));
     expect(figures(page).at(-1)).toBe('10 h mancanti');
     expect(page.root.querySelectorAll('table')).toHaveLength(0);
   });
 });
 
+describe('register: ring of the hours', () => {
+  /** Where its arcs start and end, in hundredths, for the minutes approved and to be approved. */
+  async function arcs(approved: number, pending: number, requiredMinutes = 10_000) {
+    const page = await open(
+      'TRAINEE',
+      register(
+        [
+          ...(approved ? [entry({ id: 'a', ...APPROVED, minutes: approved })] : []),
+          ...(pending ? [entry({ id: 'b', minutes: pending })] : []),
+        ],
+        { requiredMinutes },
+      ),
+    );
+    const ring = page.root.querySelector<HTMLElement>('.ring')!;
+    const at = (name: string) => parseFloat(ring.style.getPropertyValue(`--${name}`));
+    return { approved: [at('start'), at('approved')], pending: [at('from'), at('to')] };
+  }
+
+  it.each([
+    [0, 0, { approved: [0, 0], pending: [0, 0] }],
+    [4000, 0, { approved: [0, 40], pending: [40, 40] }],
+    [0, 4000, { approved: [0, 0], pending: [0, 40] }],
+    [10_000, 0, { approved: [0, 100], pending: [100, 100] }],
+    [0, 10_000, { approved: [0, 0], pending: [0, 100] }],
+  ])('has no gap with one part only: %i approved, %i pending', async (approved, pending, arc) => {
+    expect(await arcs(approved, pending)).toEqual(arc);
+  });
+
+  it('keeps the two parts apart without moving the end of the hours', async () => {
+    const { approved, pending } = await arcs(4000, 2000);
+    expect(approved).toEqual([0, 40]);
+    expect(pending[0]).toBeGreaterThan(40);
+    expect(pending[1]).toBe(60);
+  });
+
+  it.each([[5000], [9000]])(
+    'keeps them apart at both ends when full, also beyond: %i',
+    async (pending) => {
+      const arc = await arcs(5000, pending);
+      expect(arc.approved[0]).toBeGreaterThan(0);
+      expect(arc.pending[0]).toBeGreaterThan(arc.approved[1]);
+      expect(arc.pending[1]).toBe(100);
+    },
+  );
+
+  /** In hours: approved, to be approved, required. */
+  it.each([
+    ['the last days still to be approved', 296, 4, 300],
+    ['more than the hours required', 300, 4, 300],
+    ['the first hours approved of many', 1, 299, 300],
+    ['one hour missing', 295, 4, 300],
+    ['a few minutes of a long one', 9999, 1, 10_000],
+    ['the smallest ones at the start', 1, 1, 10_000],
+  ])('shows every part, apart from the other, with %s', async (_, approved, pending, required) => {
+    const arc = await arcs(approved * 60, pending * 60, required * 60);
+    expect(arc.approved[1] - arc.approved[0]).toBeGreaterThanOrEqual(1.5);
+    expect(arc.pending[0] - arc.approved[1]).toBeCloseTo(1.5);
+    expect(arc.pending[1] - arc.pending[0]).toBeGreaterThanOrEqual(1.5);
+    const missing = approved + pending < required;
+    // Full, it is closed by a gap; otherwise by what is missing.
+    expect(arc.approved[0]).toBe(missing ? 0 : 1.5);
+    if (missing) {
+      expect(100 - arc.pending[1]).toBeGreaterThanOrEqual(1.5);
+    } else {
+      expect(arc.pending[1]).toBe(100);
+    }
+  });
+
+  it('shows that one hour is missing also when all the others are approved', async () => {
+    const arc = await arcs(299 * 60, 0, 300 * 60);
+    expect(arc).toEqual({ approved: [0, 98.5], pending: [98.5, 98.5] });
+  });
+
+  it('is empty, and not broken, without required hours', async () => {
+    expect(await arcs(60, 60, 0)).toEqual({ approved: [0, 0], pending: [0, 0] });
+  });
+
+  it('still shows the smallest part to be approved', async () => {
+    const { pending } = await arcs(4000, 1);
+    expect(pending[0]).toBeGreaterThan(40);
+    expect(pending[1]).toBeGreaterThan(pending[0]);
+  });
+});
+
 describe('register: who writes', () => {
-  for (const role of ['STUDENT', 'PROFESSOR'] as Role[]) {
+  for (const role of ['TRAINEE', 'PROMOTER_TUTOR'] as Role[]) {
     it(`lets ${role} add, change and delete days, but not the approved ones`, async () => {
       const page = await open(
         role,
@@ -213,25 +297,25 @@ describe('register: who writes', () => {
     });
   }
 
-  it('never lets the company write', async () => {
+  it('never lets the host tutor write', async () => {
     const page = await open(
-      'COMPANY',
+      'HOST_TUTOR',
       register([entry({ id: 'e-1' }), entry({ id: 'e-2', status: 'REJECTED' })]),
     );
     expect(page.buttons(/Registra presenza|Modifica|Elimina/)).toHaveLength(0);
   });
 
-  for (const role of ['STUDENT', 'PROFESSOR'] as Role[]) {
+  for (const role of ['TRAINEE', 'PROMOTER_TUTOR'] as Role[]) {
     it(`does not let ${role} write when the internship is over`, async () => {
       const page = await open(
         role,
         register([entry(APPROVED)], {
-          finalApproval: { approvedAt: '2026-06-01T10:00:00Z', professorId: 'p-1' },
+          finalApproval: { approvedAt: '2026-06-01T10:00:00Z', promoterTutorId: 'p-1' },
         }),
         { status: 'COMPLETED' },
       );
       expect(page.buttons(/Registra presenza|Modifica|Elimina|Approva/)).toHaveLength(0);
-      expect(page.text).toContain('Registro approvato dal professore il 1 giu 2026.');
+      expect(page.text).toContain('Registro approvato dal tutor promotore il 1 giu 2026.');
     });
   }
 });
@@ -243,34 +327,37 @@ describe('register: interrupted internship', () => {
     interruptionReason: 'Azienda in liquidazione',
   };
 
-  it.each(['STUDENT', 'PROFESSOR', 'COMPANY'] as Role[])('can only be read by %s', async (role) => {
-    // Everything else would allow the final approval.
-    const page = await open(
-      role,
-      register(
-        [
-          entry({ id: 'e-1', ...APPROVED }),
-          entry({ id: 'e-2', startTime: '14:00' }),
-          entry({ id: 'e-3', status: 'REJECTED' }),
-        ],
-        { requiredMinutes: 240 },
-      ),
-      interrupted,
-    );
-    expect(page.text).toContain('Tirocinio interrotto il 10 apr 2026');
-    expect(page.text).toContain('Motivo: Azienda in liquidazione');
-    expect(page.root.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(page.root.querySelector('input[type=checkbox]')).toBeNull();
-    const names = page
-      .buttons(/./, page.root.querySelector('app-register')!)
-      .map((button) => button.textContent?.trim());
-    expect(names).toEqual(['Esporta in Excel']);
-  });
+  it.each(['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR'] as Role[])(
+    'can only be read by %s',
+    async (role) => {
+      // Everything else would allow the final approval.
+      const page = await open(
+        role,
+        register(
+          [
+            entry({ id: 'e-1', ...APPROVED }),
+            entry({ id: 'e-2', startTime: '14:00' }),
+            entry({ id: 'e-3', status: 'REJECTED' }),
+          ],
+          { requiredMinutes: 240 },
+        ),
+        interrupted,
+      );
+      expect(page.text).toContain('Tirocinio interrotto il 10 apr 2026');
+      expect(page.text).toContain('Motivo: Azienda in liquidazione');
+      expect(page.root.querySelectorAll('tbody tr')).toHaveLength(3);
+      expect(page.root.querySelector('input[type=checkbox]')).toBeNull();
+      const names = page
+        .buttons(/./, page.root.querySelector('app-register')!)
+        .map((button) => button.textContent?.trim());
+      expect(names).toEqual(['Esporta in Excel']);
+    },
+  );
 });
 
 describe('register: a day', () => {
   async function newDay(data: { date?: string; start?: string; end?: string; activity?: string }) {
-    const page = await open('STUDENT', register([]));
+    const page = await open('TRAINEE', register([]));
     await page.click('Registra presenza');
     await page.fill('Data', data.date ?? '2026-03-10');
     await page.fill('Orario di ingresso', data.start ?? '09:00');
@@ -296,7 +383,7 @@ describe('register: a day', () => {
   });
 
   it('starts from today', async () => {
-    const page = await open('STUDENT', register([]));
+    const page = await open('TRAINEE', register([]));
     await page.click('Registra presenza');
     expect(page.field('Data').value).toBe(today());
   });
@@ -336,7 +423,7 @@ describe('register: a day', () => {
   });
 
   it('is changed starting from its data', async () => {
-    const page = await open('PROFESSOR', register([entry({ status: 'REJECTED' })]));
+    const page = await open('PROMOTER_TUTOR', register([entry({ status: 'REJECTED' })]));
     await page.click(`Modifica ${DAY}`);
     expect(page.field('Data').value).toBe('2026-03-10');
     expect(page.field('Orario di ingresso').value).toBe('09:00');
@@ -352,7 +439,7 @@ describe('register: a day', () => {
   });
 
   it('is deleted only after a confirmation', async () => {
-    const page = await open('STUDENT', register([entry()]));
+    const page = await open('TRAINEE', register([entry()]));
     await page.click(`Elimina ${DAY}`);
     await page.click('Annulla');
     expect(page.dialog).toBeNull();
@@ -366,7 +453,7 @@ describe('register: a day', () => {
   });
 
   it('that was approved in the meantime is not deleted, and the page is updated', async () => {
-    const page = await open('STUDENT', register([entry()]));
+    const page = await open('TRAINEE', register([entry()]));
     await page.click(`Elimina ${DAY}`);
     await page.click('Elimina', page.dialog!);
     await page.fail('DELETE', `${URL}/entries/e-1`, 409, 'ENTRY_LOCKED');
@@ -382,7 +469,7 @@ describe('register: a day being written', () => {
     'is not lost in the window of «%s» when a deletion ends meanwhile',
     async (window) => {
       const kept = entry({ id: 'e-2', date: '2026-03-11', activity: 'Resta' });
-      const page = await open('STUDENT', register([entry(), kept]));
+      const page = await open('TRAINEE', register([entry(), kept]));
       await page.click(`Elimina ${DAY}`);
       await page.click('Elimina', page.dialog!);
       const deletion = await page.request('DELETE', `${URL}/entries/e-1`);
@@ -400,7 +487,7 @@ describe('register: a day being written', () => {
 describe('register: order of the days', () => {
   it('shows the latest first, also within a day', async () => {
     const page = await open(
-      'STUDENT',
+      'TRAINEE',
       register([
         entry({ id: 'e-1', date: '2026-03-09', activity: 'Prima' }),
         entry({ id: 'e-2', activity: 'Seconda' }),
@@ -427,7 +514,7 @@ describe('register: days from the start of the internship', () => {
     await page.click('Salva');
   }
 
-  for (const role of ['STUDENT', 'PROFESSOR'] as Role[]) {
+  for (const role of ['TRAINEE', 'PROMOTER_TUTOR'] as Role[]) {
     it(`lets ${role} add the first day, not the one before`, async () => {
       const page = await open(role, register([]), START);
       await page.click('Registra presenza');
@@ -478,7 +565,7 @@ describe('register: days from the start of the internship', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-03-09T23:30:00Z'));
     try {
-      const page = await open('STUDENT', register([]), { startedAt: '2026-03-09T23:10:00Z' });
+      const page = await open('TRAINEE', register([]), { startedAt: '2026-03-09T23:10:00Z' });
       await page.click('Registra presenza');
       expect(page.field('Data').value).toBe('2026-03-10');
       expect(page.field('Data').min).toBe('2026-03-10');
@@ -496,15 +583,15 @@ describe('register: days from the start of the internship', () => {
   });
 
   it('does not warn about the date of a day that can be kept', async () => {
-    const page = await open('STUDENT', register([entry()]), START);
+    const page = await open('TRAINEE', register([entry()]), START);
     await page.click(`Modifica ${DAY}`);
     expect(page.dialog!.textContent).not.toContain('per salvarla cambia la data');
   });
 
-  it('lets the company approve and reject an older day, not write', async () => {
-    const page = await open('COMPANY', register([old()]), START);
+  it('lets the host tutor approve and reject an older day, not write', async () => {
+    const page = await open('HOST_TUTOR', register([old()]), START);
     expect(page.buttons(/Registra presenza|Modifica|Elimina/)).toHaveLength(0);
-    await page.click(/^Seleziona tutte/);
+    await page.click('Seleziona la giornata da approvare');
     await page.click('Approva selezionate (1)');
     const { request } = await page.reply('POST', `${URL}/approvals`, null);
     expect(request.body).toEqual({ entries: [{ id: 'e-old', version: 1 }] });
@@ -518,7 +605,7 @@ describe('register: days from the start of the internship', () => {
   });
 
   it('has no first day when the start is not known', async () => {
-    const page = await open('STUDENT', register([old()]), { startedAt: null });
+    const page = await open('TRAINEE', register([old()]), { startedAt: null });
     expect(page.text).not.toContain(OLD);
     await page.click(`Modifica ${OLD_DAY}`);
     expect(page.field('Data').min).toBe('');
@@ -528,7 +615,7 @@ describe('register: days from the start of the internship', () => {
   });
 
   it('explains that the server refused the date, and keeps the data', async () => {
-    const page = await open('STUDENT', register([entry()]), START);
+    const page = await open('TRAINEE', register([entry()]), START);
     await page.click(`Modifica ${DAY}`);
     await page.click('Salva');
     await page.fail('PUT', `${URL}/entries/e-1`, 422, 'ENTRY_BEFORE_START');
@@ -537,7 +624,7 @@ describe('register: days from the start of the internship', () => {
   });
 });
 
-describe('register: approval of the days by the company', () => {
+describe('register: approval of the days by the host tutor', () => {
   const days = () =>
     register([
       entry({ id: 'e-1', activity: 'Prima' }),
@@ -546,7 +633,7 @@ describe('register: approval of the days by the company', () => {
     ]);
 
   it('approves the chosen days', async () => {
-    const page = await open('COMPANY', days());
+    const page = await open('HOST_TUTOR', days());
     expect(page.button('Approva selezionate (0)').disabled).toBe(true);
     expect(page.root.querySelectorAll('input[type=checkbox]')).toHaveLength(2);
     page.block('Seconda').querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
@@ -559,7 +646,7 @@ describe('register: approval of the days by the company', () => {
   });
 
   it('chooses all the pending days together, and only those', async () => {
-    const page = await open('COMPANY', days());
+    const page = await open('HOST_TUTOR', days());
     await page.click('Seleziona tutte le 2 da approvare');
     await page.click('Approva selezionate (2)');
     const { request } = await page.request('POST', `${URL}/approvals`);
@@ -572,7 +659,7 @@ describe('register: approval of the days by the company', () => {
   });
 
   it('rejects a day with a reason', async () => {
-    const page = await open('COMPANY', days());
+    const page = await open('HOST_TUTOR', days());
     expect(page.buttons(/^Respingi la giornata/)).toHaveLength(2);
     await page.click(`Respingi ${DAY}`);
     await page.fill('Motivazione', '   ');
@@ -586,13 +673,13 @@ describe('register: approval of the days by the company', () => {
   });
 });
 
-describe('register: a day changed while the company looks at it', () => {
+describe('register: a day changed while the host tutor looks at it', () => {
   const MESSAGE = 'La giornata è cambiata nel frattempo: ricontrollala.';
   const changed = () => register([entry({ activity: 'Dopo la modifica', version: 2 })]);
 
   it('is not approved: it is shown again, to be chosen again with the new version', async () => {
-    const page = await open('COMPANY', register([entry()]));
-    await page.click(/^Seleziona tutte/);
+    const page = await open('HOST_TUTOR', register([entry()]));
+    await page.click('Seleziona la giornata da approvare');
     await page.click('Approva selezionate (1)');
     await page.fail('POST', `${URL}/approvals`, 409, 'ENTRY_CHANGED');
     await page.reply('GET', URL, changed());
@@ -602,14 +689,14 @@ describe('register: a day changed while the company looks at it', () => {
     expect(page.button('Approva selezionate (0)').disabled).toBe(true);
     expect(page.pendingRequests()).toEqual([]);
 
-    await page.click(/^Seleziona tutte/);
+    await page.click('Seleziona la giornata da approvare');
     await page.click('Approva selezionate (1)');
     const { request } = await page.request('POST', `${URL}/approvals`);
     expect(request.body).toEqual({ entries: [{ id: 'e-1', version: 2 }] });
   });
 
   it('is not rejected either', async () => {
-    const page = await open('COMPANY', register([entry()]));
+    const page = await open('HOST_TUTOR', register([entry()]));
     await page.click(`Respingi ${DAY}`);
     await page.fill('Motivazione', 'Orario errato');
     await page.click('Conferma');
@@ -621,7 +708,7 @@ describe('register: a day changed while the company looks at it', () => {
   });
 });
 
-describe('register: final approval by the professor', () => {
+describe('register: final approval by the promoter tutor', () => {
   const required = { requiredMinutes: 480 };
   const full = () =>
     register([entry({ id: 'e-1', ...APPROVED }), entry({ id: 'e-2', ...APPROVED })], required);
@@ -642,13 +729,15 @@ describe('register: final approval by the professor', () => {
     ['the hours are not reached', [entry(APPROVED)]],
     ['there are no days', []],
   ] as [string, RegisterEntry[]][])('is not available when %s', async (_, entries) => {
-    const page = await open('PROFESSOR', register(entries, required));
+    const page = await open('PROMOTER_TUTOR', register(entries, required));
     expect(page.button('Approva il registro').disabled).toBe(true);
-    expect(page.text).toContain('Disponibile quando l’azienda ha approvato tutte le giornate');
+    expect(page.text).toContain(
+      'Disponibile quando il tutor ospitante ha approvato tutte le giornate',
+    );
   });
 
   it('concludes the internship after a confirmation', async () => {
-    const page = await open('PROFESSOR', full());
+    const page = await open('PROMOTER_TUTOR', full());
     await page.click('Approva il registro');
     expect(page.pendingRequests()).toEqual([]);
     await page.click('Approva', page.dialog!);
@@ -656,15 +745,15 @@ describe('register: final approval by the professor', () => {
     expect(request.body).toEqual({ approvedMinutes: 480 });
     await reload(
       page,
-      { ...full(), finalApproval: { approvedAt: '2026-06-01T10:00:00Z', professorId: 'p-1' } },
+      { ...full(), finalApproval: { approvedAt: '2026-06-01T10:00:00Z', promoterTutorId: 'p-1' } },
       { status: 'COMPLETED' },
     );
-    expect(page.text).toContain('Registro approvato dal professore');
+    expect(page.text).toContain('Registro approvato dal tutor promotore');
     expect(page.buttons(/Approva il registro|Registra presenza/)).toHaveLength(0);
   });
 
   it('is stopped when the register has changed, which is shown again', async () => {
-    const page = await open('PROFESSOR', full());
+    const page = await open('PROMOTER_TUTOR', full());
     await page.click('Approva il registro');
     await page.click('Approva', page.dialog!);
     await page.fail('POST', `${URL}/final-approval`, 409, 'REGISTER_CHANGED');
@@ -675,14 +764,14 @@ describe('register: final approval by the professor', () => {
   });
 
   it('explains why the server refused it', async () => {
-    const page = await open('PROFESSOR', full());
+    const page = await open('PROMOTER_TUTOR', full());
     await page.click('Approva il registro');
     await page.click('Approva', page.dialog!);
     await page.fail('POST', `${URL}/final-approval`, 409, 'REGISTER_NOT_APPROVABLE');
     await page.see('servono tutte le giornate approvate e il monte ore raggiunto');
   });
 
-  for (const role of ['STUDENT', 'COMPANY'] as Role[]) {
+  for (const role of ['TRAINEE', 'HOST_TUTOR'] as Role[]) {
     it(`is not offered to ${role}`, async () => {
       const page = await open(role, full());
       expect(page.buttons('Approva il registro')).toHaveLength(0);
@@ -692,7 +781,7 @@ describe('register: final approval by the professor', () => {
 
 describe('register: errors', () => {
   it('lets the user try again when the register cannot be read', async () => {
-    const page = await TestPage.open('/tirocini/i-1/registro', 'STUDENT');
+    const page = await TestPage.open('/tirocini/i-1/registro', 'TRAINEE');
     await page.reply('GET', '/api/internships/i-1', internship());
     await page.fail('GET', URL, 503);
     await page.see('Server non raggiungibile.');
@@ -703,7 +792,7 @@ describe('register: errors', () => {
   });
 
   it('says that the internship cannot be read, and lets the user try again', async () => {
-    const page = await TestPage.open('/tirocini/i-1/registro', 'STUDENT');
+    const page = await TestPage.open('/tirocini/i-1/registro', 'TRAINEE');
     await page.reply('GET', URL, register([entry()]));
     await page.fail('GET', '/api/internships/i-1', 503);
     await page.settle();
@@ -722,7 +811,7 @@ describe('register: errors', () => {
 
   it.each<[Role, (page: TestPage) => Promise<unknown>]>([
     [
-      'PROFESSOR',
+      'PROMOTER_TUTOR',
       async (page) => {
         await page.click(`Elimina ${DAY}`, page.block('Seconda'));
         await page.click('Elimina', page.dialog!);
@@ -730,7 +819,7 @@ describe('register: errors', () => {
       },
     ],
     [
-      'COMPANY',
+      'HOST_TUTOR',
       async (page) => {
         await page.click(/^Seleziona tutte/);
         await page.click(/^Approva selezionate/);
@@ -758,7 +847,7 @@ describe('register: errors', () => {
   });
 
   it('shows nothing of an internship under another one, even if that cannot be read', async () => {
-    const page = await open('PROFESSOR', register([entry()]));
+    const page = await open('PROMOTER_TUTOR', register([entry()]));
     const shown = /Mario|Rossi|Analisi dei requisiti|svolte/;
     expect(page.text).toMatch(shown);
     page.goTo('/tirocini/i-2/registro');
@@ -773,7 +862,7 @@ describe('register: errors', () => {
   });
 
   it('reads both again when both failed', async () => {
-    const page = await TestPage.open('/tirocini/i-1/registro', 'STUDENT');
+    const page = await TestPage.open('/tirocini/i-1/registro', 'TRAINEE');
     await page.fail('GET', '/api/internships/i-1', 503);
     await page.fail('GET', URL, 503);
     await page.see('Server non raggiungibile.');

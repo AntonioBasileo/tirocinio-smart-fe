@@ -18,9 +18,10 @@ import {
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { filter, fromEvent, interval, map, merge, take } from 'rxjs';
+import { filter, fromEvent, interval, map, merge, take, tap } from 'rxjs';
 import { errorMessage } from '../core/http';
-import { Role } from '../core/models';
+import { AppConfig } from '../core/app-config';
+import { AppFeatures, Role } from '../core/models';
 import { notificationText } from '../core/notification-text';
 import { Notifications } from '../core/notifications';
 import { OAuth } from '../core/oauth';
@@ -33,6 +34,8 @@ import { Logo } from '../shared/logo';
 import { SessionWarning } from '../shared/session-warning';
 import { PasswordDialog } from './password-dialog';
 import { Writes } from '../core/writes';
+import { PAGES } from '../core/permissions';
+import { OrganizationMark } from '../shared/organization-mark';
 
 interface NavItem {
   label: string;
@@ -40,37 +43,49 @@ interface NavItem {
   icon: IconName;
   roles: Role[];
   ai?: boolean;
+  /** Shown only while the feature is on. */
+  feature?: keyof AppFeatures;
 }
 
 const NOTIFICATIONS = '/notifiche';
 
 const ITEMS: NavItem[] = [
-  { label: 'Aziende', path: '/aziende', icon: 'building', roles: ['ADMIN'] },
   {
-    label: 'Tirocini',
-    path: '/tirocini',
-    icon: 'case',
-    roles: ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN'],
+    label: 'Soggetti ospitanti',
+    path: '/soggetti-ospitanti',
+    icon: 'building',
+    roles: PAGES.hostOrganizations,
   },
-  { label: 'Registro presenze', path: '/registro', icon: 'register', roles: ['STUDENT'] },
-  { label: 'Studenti', path: '/studenti', icon: 'cap', roles: ['PROFESSOR'] },
+  { label: 'Tirocini', path: '/tirocini', icon: 'case', roles: PAGES.internships },
+  { label: 'Registro presenze', path: '/registro', icon: 'register', roles: PAGES.myRegister },
+  { label: 'Tirocinanti', path: '/tirocinanti', icon: 'cap', roles: PAGES.trainees },
+  { label: 'Offerte', path: '/offerte', icon: 'offer', roles: PAGES.offers },
   {
-    label: 'Offerte',
-    path: '/offerte',
-    icon: 'offer',
-    roles: ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN'],
+    label: 'Per te',
+    path: '/per-te',
+    icon: 'spark',
+    roles: PAGES.forYou,
+    ai: true,
+    feature: 'recommendations',
   },
-  { label: 'Per te', path: '/per-te', icon: 'spark', roles: ['STUDENT'], ai: true },
-  { label: 'Proposte', path: '/proposte', icon: 'send', roles: ['STUDENT', 'PROFESSOR'] },
-  { label: 'Feedback', path: '/feedback', icon: 'chat', roles: ['PROFESSOR', 'COMPANY'] },
-  { label: 'Profilo', path: '/profilo', icon: 'user', roles: ['STUDENT'] },
-  { label: 'Utenti', path: '/utenti', icon: 'users', roles: ['ADMIN'] },
   {
-    label: 'Notifiche',
-    path: NOTIFICATIONS,
-    icon: 'bell',
-    roles: ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN'],
+    label: 'Proposte',
+    path: '/proposte',
+    icon: 'send',
+    roles: PAGES.proposals,
+    feature: 'proposals',
   },
+  {
+    label: 'Feedback',
+    path: '/feedback',
+    icon: 'chat',
+    roles: PAGES.feedback,
+    feature: 'feedback',
+  },
+  { label: 'Profilo', path: '/profilo', icon: 'user', roles: PAGES.profile },
+  { label: 'Utenti', path: '/utenti', icon: 'users', roles: PAGES.users },
+  { label: 'Impostazioni', path: '/impostazioni', icon: 'settings', roles: PAGES.settings },
+  { label: 'Notifiche', path: NOTIFICATIONS, icon: 'bell', roles: PAGES.notifications },
 ];
 
 /** Below this width the menu is behind a button. */
@@ -89,6 +104,7 @@ const CHECK_MS = 15_000;
     Icon,
     IconButton,
     Logo,
+    OrganizationMark,
     PasswordDialog,
     RouterLink,
     RouterLinkActive,
@@ -110,6 +126,8 @@ export class Shell {
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
+      // The menu follows what the admin has chosen.
+      tap(() => this.config.reload()),
       map((event) => event.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
@@ -131,9 +149,16 @@ export class Shell {
   /** The time to copy after the end of the sign-in is over: nothing is left on screen. */
   protected readonly removed = signal(false);
   private readonly removedTitle = viewChild<ElementRef<HTMLElement>>('removedTitle');
+  private readonly config = inject(AppConfig);
+
   protected readonly items = computed(() => {
     const role = this.user()?.role;
-    return ITEMS.filter((item) => role && item.roles.includes(role));
+    return ITEMS.filter(
+      (item) =>
+        role &&
+        item.roles.includes(role) &&
+        (!item.feature || this.config.features()[item.feature]),
+    );
   });
   /** The notifications have the bell at the top: in the drawer they come first. */
   protected readonly tabs = computed(() =>

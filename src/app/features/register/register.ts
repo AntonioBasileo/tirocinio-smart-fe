@@ -21,6 +21,39 @@ import { EntryDialog } from './entry-dialog';
 import { exportRegister } from './export-register';
 import { Writes } from '../../core/writes';
 
+/** Percentages of the ring of the hours: the gap between two arcs, and the shortest arc seen. */
+const RING_GAP = 1.5;
+const RING_MIN = 1.5;
+
+/**
+ * Where the arcs of the ring end. Every part above zero is seen, also when very small or beyond the
+ * required hours, and a gap inside the ring tells approved and to be approved apart whatever their
+ * colours are.
+ */
+function ring(approvedMinutes: number, loggedMinutes: number, requiredMinutes: number) {
+  if (!requiredMinutes) {
+    return { start: 0, approved: 0, from: 0, to: 0 };
+  }
+  const share = (minutes: number) => (minutes / requiredMinutes) * 100;
+  const hasApproved = approvedMinutes > 0;
+  const hasPending = loggedMinutes > approvedMinutes;
+  const split = hasApproved && hasPending;
+  const hasMissing = loggedMinutes < requiredMinutes;
+  // The missing hours keep their place too.
+  const end = hasMissing ? 100 - RING_MIN : 100;
+  // A full ring needs the gap also where it closes.
+  const start = split && !hasMissing ? RING_GAP : 0;
+  const approved = hasApproved
+    ? Math.min(
+        Math.max(share(approvedMinutes), start + RING_MIN),
+        split ? end - RING_GAP - RING_MIN : end,
+      )
+    : 0;
+  const from = split ? approved + RING_GAP : approved;
+  const to = hasPending ? Math.min(Math.max(share(loggedMinutes), from + RING_MIN), end) : from;
+  return { start, approved, from, to };
+}
+
 /** Attendance register of an internship. */
 @Component({
   selector: 'app-register',
@@ -57,7 +90,7 @@ export class RegisterPage {
 
   protected readonly labels = ENTRY_STATUS;
   protected readonly tones = BADGE_TONES;
-  protected readonly isProfessor = this.role === 'PROFESSOR';
+  protected readonly isPromoter = this.role === 'PROMOTER_TUTOR';
 
   protected readonly internship = rxResource({
     params: () => this.id(),
@@ -118,18 +151,15 @@ export class RegisterPage {
       return null;
     }
     const { loggedMinutes, approvedMinutes, requiredMinutes } = data;
-    const share = (minutes: number) =>
-      requiredMinutes ? Math.min(100, (minutes / requiredMinutes) * 100) : 0;
     return {
       pending: data.entries
         .filter(({ status }) => status === 'PENDING')
         .reduce((total, { minutes }) => total + minutes, 0),
       missing: Math.max(0, requiredMinutes - loggedMinutes),
-      approved: share(approvedMinutes),
-      logged: share(loggedMinutes),
+      ring: ring(approvedMinutes, loggedMinutes, requiredMinutes),
     };
   });
-  /** Entries chosen by the company, forgotten when the register changes. */
+  /** Entries chosen by the host organization, forgotten when the register changes. */
   protected readonly chosen = linkedSignal(() => {
     this.pending();
     return new Set<string>();

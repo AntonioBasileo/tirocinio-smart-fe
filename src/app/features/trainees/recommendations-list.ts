@@ -13,7 +13,7 @@ import { StatusBadge } from '../../shared/status-badge';
 const RETRY_MS = 5000;
 const MAX_RETRIES = 6;
 
-/** The offers that the AI of the back end finds closest to the skills of a student. */
+/** The offers that the AI of the back end finds closest to the skills of a trainee. */
 @Component({
   selector: 'app-recommendations',
   styles: `
@@ -101,7 +101,7 @@ const MAX_RETRIES = 6;
                       (click)="chosen.emit(item.offer)"
                     >
                       Scegli&ngsp;<span class="visually-hidden"
-                        >{{ item.offer.title }}, {{ item.offer.company.name }}</span
+                        >{{ item.offer.title }}, {{ item.offer.hostOrganization.name }}</span
                       >
                     </button>
                   </div>
@@ -127,16 +127,16 @@ const MAX_RETRIES = 6;
 export class RecommendationsList {
   private readonly api = inject(Api);
 
-  /** Missing for the logged-in student. */
-  readonly studentId = input<string>();
+  /** Missing for the logged-in trainee. */
+  readonly traineeId = input<string>();
   readonly selectable = input(false);
   readonly chosen = output<Offer>();
 
   protected readonly maxRetries = MAX_RETRIES;
   protected readonly retries = signal(0);
   protected readonly result = rxResource({
-    params: () => ({ studentId: this.studentId() }),
-    stream: ({ params }) => this.api.recommendations(params.studentId),
+    params: () => ({ traineeId: this.traineeId() }),
+    stream: ({ params }) => this.api.recommendations(params.traineeId),
   });
 
   constructor() {

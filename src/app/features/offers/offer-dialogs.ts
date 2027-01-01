@@ -28,7 +28,7 @@ import {
 import { of, tap, catchError, map, throwError, EMPTY, expand, last } from 'rxjs';
 import { Api } from '../../core/api';
 import { errorMessage, UnknownOutcome } from '../../core/http';
-import { DegreeLevel, HourDefaults, Offer, OfferInput, Page } from '../../core/models';
+import { HourDefaults, Offer, OfferInput, PersonRef, Page } from '../../core/models';
 import { Session } from '../../core/session';
 import { FieldError, requiredText, submission } from '../../shared/forms';
 import { CHOICES, lastValue, ListSearch } from '../../shared/list-search';
@@ -68,26 +68,50 @@ function wholeHours(path: SchemaPath<number>): void {
       (closed)="closed.emit()"
     >
       <form #element class="form" [formRoot]="form">
-        @if (isAdmin && !offer()) {
-          <app-list-search
-            label="Cerca azienda"
-            inputId="company-search"
-            [shown]="found()?.items?.length ?? 0"
-            [total]="found()?.total ?? 0"
-            [(query)]="companySearch"
-          />
-          @if (companies.error()) {
-            <app-state [resource]="companies" (retry)="companies.reload()" />
+        @if (isAdmin) {
+          @if (!offer()) {
+            <app-list-search
+              label="Cerca soggetto ospitante"
+              inputId="organization-search"
+              [shown]="found()?.items?.length ?? 0"
+              [total]="found()?.total ?? 0"
+              [(query)]="organizationSearch"
+            />
+            @if (hostOrganizations.error()) {
+              <app-state [resource]="hostOrganizations" (retry)="hostOrganizations.reload()" />
+            }
+            <div class="field">
+              <label for="organization">Soggetto ospitante</label>
+              <select
+                #organization
+                id="organization"
+                class="input"
+                (change)="chooseOrganization(organization.value)"
+              >
+                <option value="" [selected]="!organizationId()">Scegli…</option>
+                @for (item of found()?.items; track item.id) {
+                  <option [value]="item.id" [selected]="item.id === organizationId()">
+                    {{ item.name }}
+                  </option>
+                }
+              </select>
+            </div>
+          }
+          @if (tutors.error()) {
+            <app-state [resource]="tutors" (retry)="tutors.reload()" />
           }
           <div class="field">
-            <label for="company">Azienda</label>
-            <select id="company" class="input" [formField]="form.companyId">
+            <label for="hostTutor">Tutor ospitante</label>
+            <select id="hostTutor" class="input" [formField]="form.hostTutorId">
               <option value="">Scegli…</option>
-              @for (company of found()?.items; track company.id) {
-                <option [value]="company.id">{{ company.name }}</option>
+              @for (tutor of choices(); track tutor.id) {
+                <option [value]="tutor.id">{{ tutor.lastName }} {{ tutor.firstName }}</option>
               }
             </select>
-            <app-field-error [field]="form.companyId" />
+            @if (organizationId() && tutors.hasValue() && !choices().length) {
+              <p class="hint">Nessun tutor attivo: aggiungilo dalla pagina «Soggetti ospitanti».</p>
+            }
+            <app-field-error [field]="form.hostTutorId" />
           </div>
         }
         <div class="field">
@@ -105,28 +129,10 @@ function wholeHours(path: SchemaPath<number>): void {
           ></textarea>
           <app-field-error [field]="form.description" />
         </div>
-        <div class="columns">
-          <div>
-            <div class="field">
-              <label for="level">Corso di laurea</label>
-              <select
-                id="level"
-                class="input"
-                [formField]="form.degreeLevel"
-                (change)="useDefaultHours()"
-              >
-                <option value="BACHELOR">Triennale</option>
-                <option value="MASTER">Magistrale</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <div class="field">
-              <label for="hours">Monte ore</label>
-              <input id="hours" class="input" type="number" [formField]="form.requiredHours" />
-              <app-field-error [field]="form.requiredHours" />
-            </div>
-          </div>
+        <div class="field">
+          <label for="hours">Monte ore</label>
+          <input id="hours" class="input" type="number" [formField]="form.requiredHours" />
+          <app-field-error [field]="form.requiredHours" />
         </div>
         <div class="columns">
           <div>
@@ -193,19 +199,31 @@ export class OfferDialog implements OnInit {
   protected readonly error = signal('');
   protected readonly hardSkills = linkedSignal(() => this.offer()?.hardSkills ?? []);
   protected readonly softSkills = linkedSignal(() => this.offer()?.softSkills ?? []);
-  protected readonly companySearch = signal('');
-  protected readonly companies = rxResource({
-    params: () => (this.isAdmin ? this.companySearch() : undefined),
+  protected readonly organizationSearch = signal('');
+  protected readonly hostOrganizations = rxResource({
+    params: () => (this.isAdmin && !this.offer() ? this.organizationSearch() : undefined),
     stream: ({ params }) =>
-      this.api.companies({ agreementStatus: 'ACTIVE', q: params, size: CHOICES }),
+      this.api.hostOrganizations({ agreementStatus: 'ACTIVE', q: params, size: CHOICES }),
   });
-  protected readonly found = lastValue(this.companies);
+  protected readonly found = lastValue(this.hostOrganizations);
+  /** Of the offer being changed, or chosen by the admin for a new one; it is not sent. */
+  protected readonly organizationId = linkedSignal(() => this.offer()?.hostOrganization.id ?? '');
+  protected readonly tutors = rxResource({
+    params: () => (this.isAdmin ? this.organizationId() || undefined : undefined),
+    stream: ({ params }) => this.api.hostTutors(params),
+  });
+  /** The active tutors, and the one the offer has now, whatever happens to the list. */
+  protected readonly choices = computed((): PersonRef[] => {
+    const all = this.tutors.hasValue() ? this.tutors.value() : [];
+    const active = all.filter(({ status }) => status === 'ACTIVE');
+    const current = this.offer()?.hostTutor;
+    return current && !active.some(({ id }) => id === current.id) ? [current, ...active] : active;
+  });
 
   private readonly model = signal({
-    companyId: '',
+    hostTutorId: '',
     title: '',
     description: '',
-    degreeLevel: 'BACHELOR' as DegreeLevel,
     requiredHours: 0,
     location: '',
     status: 'OPEN' as 'OPEN' | 'CLOSED',
@@ -213,9 +231,9 @@ export class OfferDialog implements OnInit {
   protected readonly form = form(
     this.model,
     (path) => {
-      required(path.companyId, {
-        message: 'Scegli l’azienda.',
-        when: () => this.isAdmin && !this.offer(),
+      required(path.hostTutorId, {
+        message: 'Scegli il tutor ospitante.',
+        when: () => this.isAdmin,
       });
       maxLength(path.location, 200, { message: 'Al massimo 200 caratteri.' });
       requiredText(path.title, 'Inserisci il titolo.');
@@ -270,32 +288,33 @@ export class OfferDialog implements OnInit {
   private readonly skillLists = viewChildren(Skills);
 
   constructor() {
-    // A company that a search has taken off the list is no longer chosen: what is not seen is not
-    // sent.
+    // An organization that a search has taken off the list is no longer chosen: what is not seen
+    // is not sent.
     effect(() => {
-      if (!this.companies.hasValue()) {
+      if (!this.hostOrganizations.hasValue()) {
         return;
       }
-      const { items } = this.companies.value();
-      const { companyId } = untracked(this.model);
-      if (!this.offer() && companyId && !items.some(({ id }) => id === companyId)) {
-        this.model.update((data) => ({ ...data, companyId: '' }));
+      const { items } = this.hostOrganizations.value();
+      const chosen = untracked(this.organizationId);
+      if (!this.offer() && chosen && !items.some(({ id }) => id === chosen)) {
+        this.chooseOrganization('');
       }
     });
+  }
+
+  /** The tutor belongs to the organization: another one takes it away. */
+  protected chooseOrganization(id: string): void {
+    this.organizationId.set(id);
+    this.model.update((data) => ({ ...data, hostTutorId: '' }));
   }
 
   protected readonly confirming = signal(false);
   private closingConfirmed = false;
 
-  private readonly isCompany = inject(Session).user()?.role === 'COMPANY';
-  /** A company knows only of the requests that have reached it: no number for the others. */
   protected readonly closingMessage =
     'Le richieste di tirocinio in attesa per questa offerta verranno eliminate. ' +
-    'I tirocini attivi continuano.' +
-    (this.isCompany ? ' Saranno eliminate anche quelle che non ti sono ancora arrivate.' : '');
-  protected readonly pendingLabel = this.isCompany
-    ? 'Richieste arrivate a te e ancora in attesa:'
-    : 'Richieste in attesa in questo momento:';
+    'I tirocini attivi continuano.';
+  protected readonly pendingLabel = 'Richieste in attesa in questo momento:';
   protected readonly pending = rxResource({
     params: () => (this.confirming() ? this.offer()?.id : undefined),
     stream: ({ params }) => this.api.offerPendingRequests(params),
@@ -313,10 +332,9 @@ export class OfferDialog implements OnInit {
     const offer = this.offer();
     if (offer) {
       this.model.set({
-        companyId: offer.company.id,
+        hostTutorId: offer.hostTutor.id,
         title: offer.title,
         description: offer.description,
-        degreeLevel: offer.degreeLevel,
         requiredHours: offer.requiredHours,
         location: offer.location ?? '',
         status: offer.status,
@@ -326,12 +344,9 @@ export class OfferDialog implements OnInit {
     }
   }
 
-  protected useDefaultHours(): void {
-    const { bachelor, master } = this.defaults();
-    this.model.update((data) => ({
-      ...data,
-      requiredHours: data.degreeLevel === 'MASTER' ? master : bachelor,
-    }));
+  private useDefaultHours(): void {
+    const { hours } = this.defaults();
+    this.model.update((data) => ({ ...data, requiredHours: hours }));
   }
 
   private save() {
@@ -346,7 +361,7 @@ export class OfferDialog implements OnInit {
     }
     const input: OfferInput = {
       ...data,
-      companyId: this.isAdmin ? data.companyId : null,
+      hostTutorId: this.isAdmin ? data.hostTutorId : null,
       location: data.location.trim() || null,
       hardSkills: this.hardSkills(),
       softSkills: this.softSkills(),
@@ -367,23 +382,18 @@ export class OfferDialog implements OnInit {
   }
 }
 
-/** The default hours of the two degree levels. */
+/** The hours a new offer starts with. */
 @Component({
   selector: 'app-hours-dialog',
   imports: [Button, Dialog, FieldError, FormField, FormRoot],
   template: `
     <app-dialog #dialog heading="Monte ore predefinito" (closed)="closed.emit()">
       <form class="form" [formRoot]="form">
-        <p class="hint">Valgono per le nuove offerte: quelle esistenti non cambiano.</p>
+        <p class="hint">Vale per le nuove offerte: quelle esistenti non cambiano.</p>
         <div class="field">
-          <label for="bachelor">Triennale (ore)</label>
-          <input id="bachelor" class="input" type="number" [formField]="form.bachelor" />
-          <app-field-error [field]="form.bachelor" />
-        </div>
-        <div class="field">
-          <label for="master">Magistrale (ore)</label>
-          <input id="master" class="input" type="number" [formField]="form.master" />
-          <app-field-error [field]="form.master" />
+          <label for="defaultHours">Ore</label>
+          <input id="defaultHours" class="input" type="number" [formField]="form.hours" />
+          <app-field-error [field]="form.hours" />
         </div>
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
@@ -414,16 +424,14 @@ export class HoursDialog implements OnInit {
   readonly saved = output<void>();
 
   protected readonly error = signal('');
-  private readonly model = signal<HourDefaults>({ bachelor: 0, master: 0 });
+  private readonly model = signal<HourDefaults>({ hours: 0 });
   protected readonly form = form(
     this.model,
     (path) => {
-      for (const field of [path.bachelor, path.master]) {
-        required(field, { message: 'Inserisci le ore.' });
-        min(field, 1, { message: 'Le ore devono essere positive.' });
-        max(field, 10000, { message: 'Al massimo 10000 ore.' });
-        wholeHours(field);
-      }
+      required(path.hours, { message: 'Inserisci le ore.' });
+      min(path.hours, 1, { message: 'Le ore devono essere positive.' });
+      max(path.hours, 10000, { message: 'Al massimo 10000 ore.' });
+      wholeHours(path.hours);
     },
     {
       submission: submission(
@@ -438,7 +446,7 @@ export class HoursDialog implements OnInit {
   }
 }
 
-/** A professor proposes an offer to one of their students. */
+/** A promoter tutor proposes an offer to one of their trainees. */
 @Component({
   selector: 'app-propose-dialog',
   styles: `
@@ -448,31 +456,31 @@ export class HoursDialog implements OnInit {
   `,
   imports: [Recheck, Button, Dialog, ListSearch, State],
   template: `
-    <app-dialog #dialog heading="Proponi a uno studente" (closed)="closed.emit()">
-      <p class="muted">{{ offer().title }} · {{ offer().company.name }}</p>
+    <app-dialog #dialog heading="Proponi a un tirocinante" (closed)="closed.emit()">
+      <p class="muted">{{ offer().title }} · {{ offer().hostOrganization.name }}</p>
       <app-list-search
-        label="Cerca studente"
-        inputId="student-search"
+        label="Cerca tirocinante"
+        inputId="trainee-search"
         [shown]="found()?.items?.length ?? 0"
         [total]="found()?.total ?? 0"
         [(query)]="search"
       />
       <app-state
-        [resource]="students"
-        [empty]="students.hasValue() && !eligible().length && !search()"
-        emptyText="Nessuno dei tuoi studenti è del corso di laurea richiesto."
-        (retry)="students.reload()"
+        [resource]="trainees"
+        [empty]="trainees.hasValue() && !eligible().length && !search()"
+        emptyText="Nessun tirocinante ti ha ancora scelto."
+        (retry)="trainees.reload()"
       />
       @if (eligible().length) {
-        <form class="form" (submit)="send($event, student.value)">
+        <form class="form" (submit)="send($event, trainee.value)">
           <div class="field">
-            <label for="student">Studente</label>
+            <label for="trainee">Tirocinante</label>
             <select
-              #student
-              id="student"
+              #trainee
+              id="trainee"
               class="input"
               required
-              (change)="chosen.set(student.value)"
+              (change)="chosen.set(trainee.value)"
             >
               @for (item of eligible(); track item.id) {
                 <option [value]="item.id" [selected]="item.id === selected()">
@@ -526,7 +534,7 @@ export class ProposeDialog {
   readonly sent = output<void>();
 
   protected readonly sending = signal(false);
-  /** It is about the student chosen when it came: choosing another one takes it away. */
+  /** It is about the trainee chosen when it came: choosing another one takes it away. */
   protected readonly error = linkedSignal({
     source: (): string | undefined => this.selected(),
     computation: () => '',
@@ -534,16 +542,14 @@ export class ProposeDialog {
   /** Kept here: the form goes away while a search finds nobody. */
   protected readonly message = signal('');
   protected readonly search = signal('');
-  protected readonly students = rxResource({
-    params: () => ({ q: this.search(), degreeLevel: this.offer().degreeLevel }),
-    stream: ({ params }) => this.api.students({ ...params, size: CHOICES }),
+  protected readonly trainees = rxResource({
+    params: () => this.search(),
+    stream: ({ params }) => this.api.trainees({ q: params, size: CHOICES }),
   });
-  protected readonly found = lastValue(this.students);
+  protected readonly found = lastValue(this.trainees);
 
-  protected readonly eligible = computed(
-    () => this.found()?.items.filter((s) => s.degreeLevel === this.offer().degreeLevel) ?? [],
-  );
-  /** The student picked, while on the list; otherwise the first one found. */
+  protected readonly eligible = computed(() => this.found()?.items ?? []);
+  /** The trainee picked, while on the list; otherwise the first one found. */
   protected readonly chosen = signal('');
   protected readonly selected = computed(() =>
     this.eligible().some(({ id }) => id === this.chosen()) ? this.chosen() : this.eligible()[0]?.id,
@@ -554,40 +560,40 @@ export class ProposeDialog {
   protected readonly inDoubt = computed(() => this.unsure().includes(this.selected() ?? ''));
   private readonly recheck = viewChild(Recheck);
   protected readonly checking = computed(() => this.inDoubt() && !this.recheck()?.ready());
-  /** A new one for each student, so that the list is read again for the one chosen. */
+  /** A new one for each trainee, so that the list is read again for the one chosen. */
   protected readonly readProposals = computed(() => {
-    const studentId = this.selected();
+    const traineeId = this.selected();
     const offerId = this.offer().id;
     return () =>
       this.api
         .proposals()
         .pipe(
           map((all) =>
-            all.some((item) => item.student.id === studentId && item.offer.id === offerId)
-              ? 'La proposta a questo studente risulta già inviata: non inviarla di nuovo.'
-              : 'La proposta a questo studente per ora non risulta: puoi inviarla di nuovo.',
+            all.some((item) => item.trainee.id === traineeId && item.offer.id === offerId)
+              ? 'La proposta a questo tirocinante risulta già inviata: non inviarla di nuovo.'
+              : 'La proposta a questo tirocinante per ora non risulta: puoi inviarla di nuovo.',
           ),
         );
   });
 
-  protected send(event: Event, studentId: string): void {
+  protected send(event: Event, traineeId: string): void {
     event.preventDefault();
     if (this.checking()) {
       return;
     }
-    // What is in doubt about other students stays so.
-    this.unsure.update((ids) => ids.filter((id) => id !== studentId));
+    // What is in doubt about other trainees stays so.
+    this.unsure.update((ids) => ids.filter((id) => id !== traineeId));
     this.sending.set(true);
     this.error.set('');
     this.api
-      .propose({ studentId, offerId: this.offer().id, message: this.message().trim() || null })
+      .propose({ traineeId, offerId: this.offer().id, message: this.message().trim() || null })
       .subscribe({
         next: () => this.sent.emit(),
         error: (failure: unknown) => {
           this.sending.set(false);
           this.error.set(errorMessage(failure));
           if (failure instanceof UnknownOutcome) {
-            this.unsure.update((ids) => [...ids, studentId]);
+            this.unsure.update((ids) => [...ids, traineeId]);
           }
         },
       });

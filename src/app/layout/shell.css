@@ -41,7 +41,11 @@
   padding: 8px 28px;
 }
 
-.bar app-logo {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
   margin-right: auto;
 }
 
@@ -180,6 +184,11 @@ main:focus {
   min-height: 100%;
 }
 
+.drawer-organization {
+  justify-content: flex-start;
+  padding: 10px 16px;
+}
+
 .drawer-head {
   padding: 14px 16px;
   background: var(--bar);
@@ -234,6 +243,19 @@ main:focus {
   }
 }
 
+/* On phones the organization has a line of its own, under the name of the application. */
+@media (max-width: 600px) {
+  .brand {
+    flex: 1;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .brand app-organization {
+    flex-basis: 100%;
+  }
+}
+
 /* The narrowest phones, less a scrollbar that takes room: name, bell and menu stay in one line. */
 @media (max-width: 359px) {
   .bar .in {
@@ -243,5 +265,9 @@ main:focus {
 
   .bar app-logo {
     --logo-size: 17px;
+  }
+
+  .brand {
+    gap: 6px;
   }
 }

@@ -6,7 +6,7 @@ import { Offer } from '../../core/models';
 import { Dialog } from '../../shared/ui';
 import { Button } from '../../shared/button';
 
-/** A student chooses an offer: the professor approves it, then the company accepts it. */
+/** A trainee asks for an offer: its host tutor accepts, then the promoter tutor activates. */
 @Component({
   selector: 'app-request-offer',
   imports: [Button, Dialog],
@@ -14,8 +14,10 @@ import { Button } from '../../shared/button';
     <app-dialog #dialog heading="Scegli questo tirocinio" (closed)="closed.emit()">
       <p>
         Invii la richiesta per <strong>{{ offer().title }}</strong> presso
-        {{ offer().company.name }} ({{ offer().requiredHours }} ore). Il tuo professore dovrà
-        approvarla, poi l’azienda potrà accettarla o rifiutarla.
+        {{ offer().hostOrganization.name }} ({{ offer().requiredHours }}
+        {{ offer().requiredHours === 1 ? 'ora' : 'ore' }}). Il tutor ospitante
+        {{ offer().hostTutor.firstName }} {{ offer().hostTutor.lastName }} potrà accettarla o
+        rifiutarla, poi il tuo tutor promotore potrà attivare il tirocinio.
       </p>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>

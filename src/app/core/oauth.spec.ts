@@ -89,10 +89,10 @@ describe('after the password', () => {
     page.goTo(`/accedi?next=${encodeURIComponent(next ?? left[0])}`);
     await page.see('Password dimenticata?');
     await page.settle();
-    await page.fill('Email', 'studente@example.test');
+    await page.fill('Email', 'tirocinante@example.test');
     await page.fill('Password', 'prova-prova');
     await page.click('Accedi');
-    await page.reply('POST', '/api/auth/login', userOf('STUDENT'));
+    await page.reply('POST', '/api/auth/login', userOf('TRAINEE'));
     await vi.waitFor(() => expect(left).toHaveLength(2));
   }
 
@@ -159,7 +159,7 @@ describe('callback', () => {
     exchange.flush(TOKENS);
     const me = await page.request('GET', '/api/me');
     expect(bearer(me)).toBe('Bearer access-2');
-    me.flush(userOf('STUDENT'));
+    me.flush(userOf('TRAINEE'));
     await page.arrive('/offerte');
     expect(stored()).not.toMatch(/access-2|refresh-2/);
   });
@@ -211,7 +211,7 @@ describe('callback', () => {
   });
 
   it('opened without anything to redeem brings home who is signed in', async () => {
-    const page = await TestPage.open('/offerte', 'STUDENT');
+    const page = await TestPage.open('/offerte', 'TRAINEE');
     page.goTo('/auth/callback');
     await page.arrive('/tirocini');
     expect(left).toEqual([]);
@@ -253,7 +253,7 @@ describe('user of the token', () => {
     await page.arrive('/accedi');
     await page.see('Server non raggiungibile. Riprova più tardi.');
     page.goTo('/tirocini');
-    await page.reply('GET', '/api/me', userOf('STUDENT'));
+    await page.reply('GET', '/api/me', userOf('TRAINEE'));
     await page.arrive('/tirocini');
     expect(TestBed.inject(Session).notice()).toBe('');
     expect(page.text).not.toContain('Server non raggiungibile');
@@ -307,10 +307,10 @@ describe('access token', () => {
 
   it('is renewed once for all the requests that find it expired', () => {
     const answers: unknown[] = [];
-    for (const url of ['/api/offers', '/api/notifications', '/api/students']) {
+    for (const url of ['/api/offers', '/api/notifications', '/api/trainees']) {
       http.get(url).subscribe((answer) => answers.push(answer));
     }
-    const late = server.expectOne('/api/students');
+    const late = server.expectOne('/api/trainees');
     server.expectOne('/api/offers').flush(null, unauthorized);
     server.expectOne('/api/notifications').flush(null, unauthorized);
 
@@ -329,8 +329,8 @@ describe('access token', () => {
     // Refused with the old token after the renewal: the new one is enough.
     late.flush(null, unauthorized);
     server.expectNone(TOKEN);
-    server.expectOne('/api/students').flush('/api/students');
-    expect(answers).toEqual(['/api/offers', '/api/notifications', '/api/students']);
+    server.expectOne('/api/trainees').flush('/api/trainees');
+    expect(answers).toEqual(['/api/offers', '/api/notifications', '/api/trainees']);
   });
 
   it('is renewed with the last refresh token', () => {
@@ -382,7 +382,7 @@ describe('access token', () => {
 
 describe('end of the sign-in', () => {
   async function openExpired() {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     await page.fail('GET', '/api/internships', 401);
     return page;
   }
@@ -397,7 +397,7 @@ describe('end of the sign-in', () => {
   });
 
   it('asks for the password if it has just tried, and forgets the user', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     sessionStorage.setItem('oauth.recovery', String(Date.now() - 30_000));
     await page.fail('GET', '/api/internships', 401);
     invalidGrant(await page.request('POST', TOKEN));
@@ -431,7 +431,7 @@ describe('logout on every device', () => {
   const WARNING = 'altri dispositivi potrebbero essere ancora collegati';
 
   async function logout() {
-    const page = await TestPage.open('/offerte', 'STUDENT');
+    const page = await TestPage.open('/offerte', 'TRAINEE');
     await page.click('Esci');
     return page;
   }
@@ -448,7 +448,7 @@ describe('logout on every device', () => {
   });
 
   it('forgets also a new sign-in that had been started', async () => {
-    const page = await TestPage.open('/offerte', 'STUDENT');
+    const page = await TestPage.open('/offerte', 'TRAINEE');
     await TestBed.inject(OAuth).authorize('/offerte');
     expect(stored()).toContain('oauth.attempt');
     expect(stored()).toContain('oauth.destination');
@@ -461,12 +461,8 @@ describe('logout on every device', () => {
   });
 
   it('is not followed by a new authorization when a renewal was under way', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
-    await page.reply(
-      'GET',
-      '/api/internships',
-      pageOf([internship({ status: 'PENDING_COMPANY' })]),
-    );
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
+    await page.reply('GET', '/api/internships', pageOf([internship({ status: 'PENDING_HOST' })]));
     await page.settle();
     // Unlike a reading, an operation goes on when the page is left.
     await page.click('Annulla richiesta per Sviluppo web');

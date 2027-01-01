@@ -43,6 +43,8 @@ export const ICON_PATHS = {
   stop: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0ZM9 9h6v6H9Z',
   swap: 'M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3',
   info: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0ZM12 11v5M12 8v.1',
+  settings:
+    'M4 7h9M19 7h1M13 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0ZM4 17h1M11 17h9M5 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

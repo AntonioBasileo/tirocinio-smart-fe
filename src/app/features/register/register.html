@@ -4,8 +4,8 @@
 <app-page-header heading="Registro presenze" kicker="Tirocinio">
   @if (item(); as of) {
     <p subtitle>
-      {{ of.student.firstName }} {{ of.student.lastName }} · {{ of.offer.title }} ·
-      {{ of.company.name }}
+      {{ of.trainee.firstName }} {{ of.trainee.lastName }} · {{ of.offer.title }} ·
+      {{ of.hostOrganization.name }}
     </p>
   }
   <button
@@ -48,8 +48,10 @@
         <div class="hours">
           <div
             class="ring"
-            [style.--approved]="figures.approved + '%'"
-            [style.--logged]="figures.logged + '%'"
+            [style.--start]="figures.ring.start + '%'"
+            [style.--approved]="figures.ring.approved + '%'"
+            [style.--from]="figures.ring.from + '%'"
+            [style.--to]="figures.ring.to + '%'"
           >
             <p>
               <strong>{{ data.loggedMinutes | duration }}</strong> svolte
@@ -68,7 +70,7 @@
         <ul class="parts">
           <li class="approved">
             <strong>{{ data.approvedMinutes | duration }}</strong>&ngsp;
-            <span>approvate dall’azienda</span>
+            <span>approvate dal tutor ospitante</span>
           </li>
           <li class="pending">
             <strong>{{ figures.pending | duration }}</strong> <span>da approvare</span>
@@ -80,13 +82,13 @@
       }
       @if (data.finalApproval) {
         <p class="notice success">
-          Registro approvato dal professore il
+          Registro approvato dal tutor promotore il
           {{ data.finalApproval.approvedAt | date: 'd MMM y' }}.
         </p>
       } @else if (data.loggedMinutes >= data.requiredMinutes) {
         <p class="notice success">Monte ore raggiunto.</p>
       }
-      @if (isProfessor && !data.finalApproval && !interrupted()) {
+      @if (isPromoter && !data.finalApproval && !interrupted()) {
         <div class="actions final">
           <button
             type="button"
@@ -99,7 +101,7 @@
           </button>
           @if (!approvable()) {
             <span class="muted">
-              Disponibile quando l’azienda ha approvato tutte le giornate e il monte ore è
+              Disponibile quando il tutor ospitante ha approvato tutte le giornate e il monte ore è
               raggiunto.
             </span>
           }
@@ -111,7 +113,11 @@
       @if (canApprove() && pendingCount()) {
         <div class="actions bulk">
           <button type="button" appButton (click)="chooseAll()">
-            Seleziona tutte le {{ pendingCount() }} da approvare
+            {{
+              pendingCount() === 1
+                ? 'Seleziona la giornata da approvare'
+                : 'Seleziona tutte le ' + pendingCount() + ' da approvare'
+            }}
           </button>
           <button
             type="button"
@@ -182,9 +188,9 @@
                       <td class="activity wide">
                         <div>
                           {{ entry.activity }}
-                          @if (entry.createdBy.role === 'PROFESSOR') {
+                          @if (entry.createdBy.role === 'PROMOTER_TUTOR') {
                             <span class="muted"
-                              >Inserita dal prof. {{ entry.createdBy.lastName }}</span
+                              >Inserita dal tutor promotore {{ entry.createdBy.lastName }}</span
                             >
                           }
                           @if (canWrite() && firstDay() && entry.date < firstDay()!) {
@@ -263,6 +269,7 @@
     [internshipId]="id()"
     [entry]="editing() ?? null"
     [firstDay]="firstDay()"
+    [entries]="rows()"
     (saved)="changed()"
     (closed)="editing.set(undefined)"
   />

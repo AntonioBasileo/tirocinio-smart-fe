@@ -12,10 +12,16 @@ import {
 import { tap } from 'rxjs';
 import { Api } from '../../core/api';
 import { errorMessage } from '../../core/http';
-import { AgreementStatus, Company, CompanyWithPassword, ManagedUser } from '../../core/models';
+import {
+  AgreementStatus,
+  HostOrganization,
+  HostOrganizationWithPassword,
+  NewPerson,
+  UserWithPassword,
+} from '../../core/models';
 import { FieldError, requiredText, submission } from '../../shared/forms';
 import { ConfirmDialog, Dialog, Pager, State } from '../../shared/ui';
-import { DelegateDialog } from './delegate-dialog';
+import { HostTutorsDialog } from './host-tutors-dialog';
 import { PasswordHolder } from './keep-password';
 import { IssuedPassword, TemporaryPasswordDialog } from './temporary-password-dialog';
 import { Button } from '../../shared/button';
@@ -25,12 +31,12 @@ import { Writes } from '../../core/writes';
 import { OAuth } from '../../core/oauth';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-/** New company with the person who represents it, who gets a temporary password. */
+/** New host organization with its first tutor, who gets a temporary password. */
 @Component({
-  selector: 'app-company-dialog',
+  selector: 'app-host-organization-dialog',
   imports: [Button, Dialog, FieldError, FormField, FormRoot],
   template: `
-    <app-dialog #dialog heading="Nuova azienda convenzionata" (closed)="closed.emit()">
+    <app-dialog #dialog heading="Nuovo soggetto ospitante" (closed)="closed.emit()">
       <form class="form" [formRoot]="form">
         <div class="field">
           <label for="name">Ragione sociale</label>
@@ -53,7 +59,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
           <input id="website" class="input" type="url" [formField]="form.website" />
           <app-field-error [field]="form.website" />
         </div>
-        <h3>Persona delegata</h3>
+        <h3>Primo tutor ospitante</h3>
         <div class="columns">
           <div class="field">
             <label for="firstName">Nome</label>
@@ -91,18 +97,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
             [busy]="form().submitting()"
             [disabled]="form().submitting()"
           >
-            Crea azienda
+            Crea soggetto ospitante
           </button>
         </div>
       </form>
     </app-dialog>
   `,
 })
-export class CompanyDialog {
+export class HostOrganizationDialog {
   private readonly api = inject(Api);
 
   readonly closed = output<void>();
-  readonly saved = output<CompanyWithPassword>();
+  readonly saved = output<{ answer: HostOrganizationWithPassword; tutor: NewPerson }>();
 
   /** The answer, with the password, has not arrived yet. */
   readonly sending = () => this.form().submitting();
@@ -149,21 +155,22 @@ export class CompanyDialog {
 
   private save() {
     const { name, vatNumber, city, website, firstName, lastName, email } = this.model();
+    const tutor = { email, firstName, lastName };
     return this.api
-      .createCompany({
+      .createHostOrganization({
         name,
         vatNumber,
         city: city.trim() || null,
         website: website.trim() || null,
         description: null,
-        delegate: { email, firstName, lastName },
+        tutor,
       })
-      .pipe(tap((answer) => this.saved.emit(answer)));
+      .pipe(tap((answer) => this.saved.emit({ answer, tutor })));
   }
 }
 
 @Component({
-  selector: 'app-companies',
+  selector: 'app-host-organizations',
   styles: `
     /* The two of a row have the same width; on the phone the theme makes them fill it. */
     .row-actions > [data-variant] {
@@ -173,9 +180,9 @@ export class CompanyDialog {
   host: { '(window:beforeunload)': 'warn($event)' },
   imports: [
     Button,
-    CompanyDialog,
+    HostOrganizationDialog,
     ConfirmDialog,
-    DelegateDialog,
+    HostTutorsDialog,
     PageHeader,
     Pager,
     State,
@@ -183,10 +190,10 @@ export class CompanyDialog {
     TemporaryPasswordDialog,
   ],
   template: `
-    <app-page-header heading="Aziende" kicker="Convenzioni">
+    <app-page-header heading="Soggetti ospitanti" kicker="Convenzioni">
       <p subtitle>Le convenzioni attive e disattivate.</p>
       <button type="button" appButton="primary" icon="plus" (click)="creating.set(true)">
-        Nuova azienda
+        Nuovo soggetto
       </button>
     </app-page-header>
     @if (message()) {
@@ -204,38 +211,26 @@ export class CompanyDialog {
           <option value="INACTIVE">Solo disattivate</option>
         </select>
       </div>
-      @if (companies.hasValue() && companies.value().total) {
-        <table class="table" aria-label="Aziende">
+      @if (hostOrganizations.hasValue() && hostOrganizations.value().total) {
+        <table class="table" aria-label="Soggetti ospitanti">
           <thead>
             <tr>
-              <th scope="col">Azienda</th>
-              <th scope="col">Delegato</th>
+              <th scope="col">Soggetto ospitante</th>
               <th scope="col">Convenzione</th>
               <th scope="col"><span class="visually-hidden">Azioni</span></th>
             </tr>
           </thead>
           <tbody>
-            @for (company of companies.value().items; track company.id) {
+            @for (hostOrganization of hostOrganizations.value().items; track hostOrganization.id) {
               <tr>
                 <td class="wide">
-                  <strong>{{ company.name }}</strong>
-                  <div class="muted">P. IVA {{ company.vatNumber }} {{ company.city }}</div>
-                </td>
-                <td class="wide" data-label="Delegato">
-                  <div>
-                    {{ company.delegate.firstName }} {{ company.delegate.lastName }}
-                    <div class="muted">{{ company.delegate.email }}</div>
-                    @if (company.delegate.mustChangePassword) {
-                      @if (isExpired(company.delegate)) {
-                        <app-badge tone="no">Password provvisoria scaduta</app-badge>
-                      } @else {
-                        <app-badge tone="wait">Password provvisoria</app-badge>
-                      }
-                    }
+                  <strong>{{ hostOrganization.name }}</strong>
+                  <div class="muted">
+                    P. IVA {{ hostOrganization.vatNumber }} {{ hostOrganization.city }}
                   </div>
                 </td>
                 <td data-label="Convenzione">
-                  @if (company.agreementStatus === 'ACTIVE') {
+                  @if (hostOrganization.agreementStatus === 'ACTIVE') {
                     <app-badge tone="ok"> Attiva </app-badge>
                   } @else {
                     <app-badge tone="off"> Disattivata </app-badge>
@@ -244,17 +239,25 @@ export class CompanyDialog {
                 <td class="row-actions">
                   <button
                     type="button"
-                    [appButton]="company.agreementStatus === 'ACTIVE' ? 'danger' : 'secondary'"
-                    [icon]="company.agreementStatus === 'ACTIVE' ? 'x' : 'check'"
+                    [appButton]="
+                      hostOrganization.agreementStatus === 'ACTIVE' ? 'danger' : 'secondary'
+                    "
+                    [icon]="hostOrganization.agreementStatus === 'ACTIVE' ? 'x' : 'check'"
                     [disabled]="busy()"
-                    (click)="toggle(company)"
+                    (click)="toggle(hostOrganization)"
                   >
-                    {{ company.agreementStatus === 'ACTIVE' ? 'Disattiva' : 'Attiva' }}
-                    <span class="visually-hidden">la convenzione di {{ company.name }}</span>
+                    {{ hostOrganization.agreementStatus === 'ACTIVE' ? 'Disattiva' : 'Attiva' }}
+                    <span class="visually-hidden"
+                      >la convenzione di {{ hostOrganization.name }}</span
+                    >
                   </button>
-                  <button type="button" appButton icon="swap" (click)="replacing.set(company)">
-                    Sostituisci delegato
-                    <span class="visually-hidden">di {{ company.name }}</span>
+                  <button
+                    type="button"
+                    appButton
+                    icon="users"
+                    (click)="managing.set(hostOrganization)"
+                  >
+                    Tutor <span class="visually-hidden">di {{ hostOrganization.name }}</span>
                   </button>
                 </td>
               </tr>
@@ -264,35 +267,34 @@ export class CompanyDialog {
       }
     </div>
     <app-state
-      [resource]="companies"
-      [empty]="companies.hasValue() && !companies.value().total"
-      emptyText="Nessuna azienda."
+      [resource]="hostOrganizations"
+      [empty]="hostOrganizations.hasValue() && !hostOrganizations.value().total"
+      emptyText="Nessun soggetto ospitante."
       emptyIcon="building"
-      (retry)="companies.reload()"
+      (retry)="hostOrganizations.reload()"
     />
-    @if (companies.hasValue() && companies.value().total) {
-      <app-pager [(page)]="page" [total]="companies.value().total" [size]="size" />
+    @if (hostOrganizations.hasValue() && hostOrganizations.value().total) {
+      <app-pager [(page)]="page" [total]="hostOrganizations.value().total" [size]="size" />
     }
     @if (creating()) {
-      <app-company-dialog (saved)="created($event)" (closed)="creating.set(false)" />
+      <app-host-organization-dialog (saved)="created($event)" (closed)="creating.set(false)" />
     }
-    @if (replacing(); as company) {
-      <app-delegate-dialog
-        [company]="company"
-        (saved)="replaced($event)"
-        (outdated)="companies.reload()"
-        (closed)="replacing.set(null)"
+    @if (managing(); as hostOrganization) {
+      <app-host-tutors-dialog
+        [hostOrganization]="hostOrganization"
+        (saved)="tutorAdded($event)"
+        (closed)="managing.set(null)"
       />
     }
     @if (issued(); as password) {
       <app-temporary-password-dialog [issued]="password" (closed)="issued.set(null)" />
     }
-    @if (deactivating(); as company) {
+    @if (deactivating(); as hostOrganization) {
       <app-confirm-dialog
         heading="Disattivare la convenzione?"
         [message]="
           'Le richieste di tirocinio in attesa con ' +
-          company.name +
+          hostOrganization.name +
           ' verranno eliminate. I tirocini attivi continuano.'
         "
         action="Conferma disattivazione"
@@ -302,42 +304,43 @@ export class CompanyDialog {
             ? 'Richieste in attesa in questo momento: ' + pending.value().count + '.'
             : ''
         "
-        (answered)="deactivate(company, $event)"
+        (answered)="deactivate(hostOrganization, $event)"
       />
     }
   `,
 })
-export class Companies implements PasswordHolder {
+export class HostOrganizations implements PasswordHolder {
   private readonly api = inject(Api);
-  private readonly newCompany = viewChild(CompanyDialog);
-  private readonly newDelegate = viewChild(DelegateDialog);
+  private readonly newOrganization = viewChild(HostOrganizationDialog);
+  private readonly newTutor = viewChild(HostTutorsDialog);
   protected readonly size = 20;
   protected readonly page = signal(0);
   private readonly status = signal<AgreementStatus | ''>('');
-  protected readonly companies = rxResource({
+  protected readonly hostOrganizations = rxResource({
     params: () => ({ agreementStatus: this.status(), page: this.page(), size: this.size }),
-    stream: ({ params }) => this.api.companies(params),
+    stream: ({ params }) => this.api.hostOrganizations(params),
   });
   protected readonly creating = signal(false);
-  protected readonly replacing = signal<Company | null>(null);
+  /** The one whose tutors are on screen. */
+  protected readonly managing = signal<HostOrganization | null>(null);
   /** The password just generated, dropped when its window closes. */
   protected readonly issued = signal<IssuedPassword | null>(null);
-  protected readonly deactivating = signal<Company | null>(null);
+  protected readonly deactivating = signal<HostOrganization | null>(null);
   protected readonly pending = rxResource({
     params: () => this.deactivating()?.id,
-    stream: ({ params }) => this.api.companyPendingRequests(params),
+    stream: ({ params }) => this.api.hostOrganizationPendingRequests(params),
   });
   protected readonly busy = signal(false);
   constructor() {
     // A window closed after a failure: what was sent may have arrived all the same.
     inject(Writes)
       .stale.pipe(takeUntilDestroyed())
-      .subscribe(() => this.companies.reload());
+      .subscribe(() => this.hostOrganizations.reload());
   }
 
   holdsPassword(): boolean {
     return (
-      this.issued() !== null || !!this.newCompany()?.sending() || !!this.newDelegate()?.sending()
+      this.issued() !== null || !!this.newOrganization()?.sending() || !!this.newTutor()?.sending()
     );
   }
 
@@ -358,59 +361,61 @@ export class Companies implements PasswordHolder {
     this.page.set(0);
   }
 
-  protected created(answer: CompanyWithPassword): void {
+  protected created({
+    answer,
+    tutor,
+  }: {
+    answer: HostOrganizationWithPassword;
+    tutor: NewPerson;
+  }): void {
     this.creating.set(false);
+    const { temporaryPassword, expiresAt } = answer;
+    this.issue({ user: tutor, temporaryPassword, expiresAt }, 'Soggetto ospitante creato.');
+  }
+
+  protected tutorAdded(answer: UserWithPassword): void {
+    this.managing.set(null);
+    this.issue(answer, 'Tutor aggiunto.');
+  }
+
+  private issue(password: IssuedPassword, message: string): void {
     this.error.set('');
-    this.issue(answer, 'Azienda creata.');
-  }
-
-  protected replaced(answer: CompanyWithPassword): void {
-    this.replacing.set(null);
-    this.error.set('');
-    this.issue(answer, 'Delegato sostituito.');
-  }
-
-  protected isExpired({ temporaryPasswordExpiresAt: end }: ManagedUser): boolean {
-    return !!end && Date.parse(end) <= Date.now();
-  }
-
-  private issue({ company, ...password }: CompanyWithPassword, message: string): void {
-    this.issued.set({ user: company.delegate, ...password });
+    this.issued.set(password);
     this.message.set(message);
-    this.companies.reload();
+    this.hostOrganizations.reload();
   }
 
-  protected toggle(company: Company): void {
-    if (company.agreementStatus === 'ACTIVE') {
-      this.deactivating.set(company);
+  protected toggle(hostOrganization: HostOrganization): void {
+    if (hostOrganization.agreementStatus === 'ACTIVE') {
+      this.deactivating.set(hostOrganization);
     } else {
-      this.setAgreement(company, 'ACTIVE');
+      this.setAgreement(hostOrganization, 'ACTIVE');
     }
   }
 
-  protected deactivate(company: Company, confirmed: boolean): void {
+  protected deactivate(hostOrganization: HostOrganization, confirmed: boolean): void {
     this.deactivating.set(null);
     if (confirmed) {
-      this.setAgreement(company, 'INACTIVE');
+      this.setAgreement(hostOrganization, 'INACTIVE');
     }
   }
 
-  private setAgreement(company: Company, status: AgreementStatus): void {
+  private setAgreement(hostOrganization: HostOrganization, status: AgreementStatus): void {
     this.busy.set(true);
     this.message.set('');
     this.error.set('');
-    this.api.setAgreement(company.id, status).subscribe({
+    this.api.setAgreement(hostOrganization.id, status).subscribe({
       next: () => {
         this.busy.set(false);
         this.message.set(
-          `Convenzione di ${company.name} ${status === 'ACTIVE' ? 'attivata' : 'disattivata'}.`,
+          `Convenzione di ${hostOrganization.name} ${status === 'ACTIVE' ? 'attivata' : 'disattivata'}.`,
         );
-        this.companies.reload();
+        this.hostOrganizations.reload();
       },
       error: (failure: unknown) => {
         this.busy.set(false);
         this.error.set(errorMessage(failure));
-        this.companies.reload();
+        this.hostOrganizations.reload();
       },
     });
   }

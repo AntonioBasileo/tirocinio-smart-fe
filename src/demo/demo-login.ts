@@ -11,10 +11,10 @@ import { DemoLoginForm } from '../app/app.config';
 const ANY_PASSWORD = 'demo-senza-password';
 
 const PROFILES = [
-  { label: 'Studente', email: 'demo-studente-1@studenti.unisa.it' },
-  { label: 'Professore', email: 'a.bianchi@unisa.example' },
-  { label: 'Azienda', email: 'hr@techsalerno.example' },
-  { label: 'Admin', email: 'admin@unisa.example' },
+  { label: 'Tirocinante', email: 'demo-tirocinante-1@example.com' },
+  { label: 'Tutor promotore', email: 'a.bianchi@ente.example' },
+  { label: 'Tutor ospitante', email: 'p.esposito@techsalerno.example' },
+  { label: 'Admin', email: 'admin@ente.example' },
 ];
 
 /** On the phone the profiles are a drop-down list. To go back to the options, always: no `phone`. */

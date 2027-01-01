@@ -15,6 +15,7 @@ import {
   withRouterConfig,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { configInterceptor } from './core/app-config';
 import { sessionInterceptor } from './core/auth';
 import { PageTitle } from './core/page-title';
 import { writeInterceptor } from './core/writes';
@@ -38,7 +39,7 @@ export const DEMO_LOGIN = new InjectionToken<{
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([writeInterceptor, sessionInterceptor])),
+    provideHttpClient(withInterceptors([configInterceptor, writeInterceptor, sessionInterceptor])),
     provideRouter(
       routes,
       withComponentInputBinding(),

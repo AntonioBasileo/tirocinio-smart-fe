@@ -5,7 +5,7 @@ import { Internship } from '../../core/models';
 const LIST = '/api/internships';
 
 async function open(items: Internship[]) {
-  const page = await TestPage.open('/registro', 'STUDENT');
+  const page = await TestPage.open('/registro', 'TRAINEE');
   const { request } = await page.reply('GET', LIST, pageOf(items));
   await page.settle();
   return { page, request };
@@ -32,7 +32,7 @@ describe('register from the menu', () => {
         completed('i-1', '2026-06-01T09:00:00Z'),
         interrupted('i-2', '2026-07-01T09:00:00Z'),
         active,
-        internship({ id: 'i-3', status: 'PENDING_COMPANY', requestedAt: '2026-08-01T09:00:00Z' }),
+        internship({ id: 'i-3', status: 'PENDING_HOST', requestedAt: '2026-08-01T09:00:00Z' }),
       ],
     ],
     [
@@ -49,7 +49,7 @@ describe('register from the menu', () => {
       'the last one ended, also with a new request waiting',
       'i-1',
       [
-        internship({ id: 'i-2', status: 'PENDING_PROFESSOR', requestedAt: '2026-08-01T09:00:00Z' }),
+        internship({ id: 'i-2', status: 'PENDING_PROMOTER', requestedAt: '2026-08-01T09:00:00Z' }),
         completed('i-1', '2026-05-01T09:00:00Z'),
       ],
     ],
@@ -66,7 +66,7 @@ describe('register from the menu', () => {
     expect(page.buttons('Registra presenza')).toHaveLength(id === 'i-active' ? 1 : 0);
   });
 
-  it('asks for all the internships of the student together', async () => {
+  it('asks for all the internships of the trainee together', async () => {
     const { request } = await open([]);
     expect(request.params.get('size')).toBe('100');
   });
@@ -77,27 +77,28 @@ describe('register from the menu', () => {
   it.each<[string, Internship[], string, string[][]]>([
     ['no internship', [], 'Non hai ancora un tirocinio.', OFFERS],
     [
-      'a request to the professor',
-      [internship({ status: 'PENDING_PROFESSOR' })],
-      'La tua richiesta per Sviluppo web (Tech Salerno) è in attesa del professore',
+      'a request to the promoter tutor',
+      [internship({ status: 'PENDING_PROMOTER' })],
+      'La tua richiesta per Sviluppo web (Tech Salerno) è in attesa del tutor promotore.',
       REQUEST,
     ],
     [
-      'a request to the company',
-      [internship({ status: 'PENDING_COMPANY' })],
-      'La tua richiesta per Sviluppo web (Tech Salerno) è in attesa dell’azienda.',
+      'a request to the host tutor',
+      [internship({ status: 'PENDING_HOST' })],
+      'La tua richiesta per Sviluppo web (Tech Salerno) è in attesa del tutor ospitante, poi toccherà ' +
+        'al tutor promotore.',
       REQUEST,
     ],
     [
-      'a refusal of the professor',
-      [internship({ status: 'REJECTED', rejectedBy: 'PROFESSOR', rejectionReason: 'Mancano CFU' })],
-      'è stata rifiutata dal professore: Mancano CFU',
+      'a refusal of the promoter tutor',
+      [internship({ status: 'REJECTED', rejectedBy: 'PROMOTER', rejectionReason: 'Mancano CFU' })],
+      'è stata rifiutata dal tutor promotore: Mancano CFU',
       OFFERS,
     ],
     [
-      'a refusal of the company',
-      [internship({ status: 'REJECTED', rejectedBy: 'COMPANY', rejectionReason: 'Posti finiti' })],
-      'è stata rifiutata dall’azienda: Posti finiti',
+      'a refusal of the host tutor',
+      [internship({ status: 'REJECTED', rejectedBy: 'HOST', rejectionReason: 'Posti finiti' })],
+      'è stata rifiutata dal tutor ospitante: Posti finiti',
       OFFERS,
     ],
     ['a request cancelled', [internship({ status: 'CANCELLED' })], 'è stata annullata.', OFFERS],
@@ -108,12 +109,12 @@ describe('register from the menu', () => {
         internship({
           id: 'i-2',
           status: 'REJECTED',
-          rejectedBy: 'COMPANY',
+          rejectedBy: 'HOST',
           rejectionReason: 'Posti finiti',
           requestedAt: '2026-02-01T09:00:00Z',
         }),
       ],
-      'è stata rifiutata dall’azienda: Posti finiti',
+      'è stata rifiutata dal tutor ospitante: Posti finiti',
       OFFERS,
     ],
     [
@@ -125,9 +126,9 @@ describe('register from the menu', () => {
           rejectionReason: 'No',
           requestedAt: '2026-05-01T09:00:00Z',
         }),
-        internship({ status: 'PENDING_COMPANY', requestedAt: '2026-04-01T09:00:00Z' }),
+        internship({ status: 'PENDING_HOST', requestedAt: '2026-04-01T09:00:00Z' }),
       ],
-      'è in attesa dell’azienda.',
+      'è in attesa del tutor ospitante',
       REQUEST,
     ],
   ])('says why there is none, with %s', async (_, items, text, expected) => {
@@ -139,7 +140,7 @@ describe('register from the menu', () => {
   });
 
   it('says that it is loading, explains an error and tries again', async () => {
-    const page = await TestPage.open('/registro', 'STUDENT');
+    const page = await TestPage.open('/registro', 'TRAINEE');
     await page.see('Caricamento in corso…');
     expect(page.text).not.toContain('Non hai ancora un tirocinio');
     await page.fail('GET', LIST, 503);
@@ -160,10 +161,10 @@ describe('register from the menu', () => {
   }
 
   it('opens as soon as the request is accepted, choosing the menu again', async () => {
-    const { page } = await open([internship({ status: 'PENDING_COMPANY' })]);
+    const { page } = await open([internship({ status: 'PENDING_HOST' })]);
     await chooseAgain(page);
     // What was on screen stays until the answer.
-    expect(page.text).toContain('è in attesa dell’azienda.');
+    expect(page.text).toContain('è in attesa del tutor ospitante');
     await page.reply('GET', LIST, pageOf([internship()]));
     await page.reply('GET', `${LIST}/i-1`, internship());
     await page.reply('GET', `${LIST}/i-1/register`, register([]));
@@ -217,7 +218,7 @@ describe('register from the menu', () => {
   /** What the three readings answer, with something new in each. */
   const answers: Record<string, unknown> = {
     [LIST]: pageOf([started]),
-    [ONE]: { ...started, company: { id: 'c-1', name: 'Nome nuovo' } },
+    [ONE]: { ...started, hostOrganization: { id: 'c-1', name: 'Nome nuovo' } },
     [REGISTER]: register([entry({ activity: 'Attività nuova' })]),
   };
 
@@ -445,7 +446,7 @@ describe('register from the menu', () => {
   });
 
   it('keeps the way back when it is opened from the card', async () => {
-    const page = await TestPage.open('/tirocini/i-1/registro', 'STUDENT');
+    const page = await TestPage.open('/tirocini/i-1/registro', 'TRAINEE');
     expect(links(page)).toEqual([['Torna ai tirocini', '/tirocini']]);
   });
 });

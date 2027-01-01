@@ -17,7 +17,7 @@ describe('warning before the end of the sign-in', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  const open = (secondsLeft?: number) => TestPage.open('/tirocini', 'STUDENT', secondsLeft);
+  const open = (secondsLeft?: number) => TestPage.open('/tirocini', 'TRAINEE', secondsLeft);
 
   async function pass(page: TestPage, seconds: number) {
     await vi.advanceTimersByTimeAsync(seconds * 1000);
@@ -149,11 +149,12 @@ describe('warning before the end of the sign-in', () => {
 
   describe('after the time to copy', () => {
     const COPY = 15 * MINUTE;
-    const PERSONAL = /Mario|Rossi|unisa\.it|Sviluppo web|PROFESSOR|Monte ore|Password attuale/;
+    const PERSONAL =
+      /Mario|Rossi|example\.com|Sviluppo web|PROMOTER_TUTOR|Monte ore|Password attuale/;
 
     /** Personal data on every part of the page, and a text being written in a window. */
     async function openWithData(secondsLeft?: number) {
-      const page = await TestPage.open('/tirocini', 'PROFESSOR', secondsLeft);
+      const page = await TestPage.open('/tirocini', 'PROMOTER_TUTOR', secondsLeft);
       await page.reply('GET', '/api/notifications', pageOf([notification()]));
       await page.reply('GET', '/api/internships', pageOf([internship()]));
       await page.see('Sviluppo web');
@@ -229,7 +230,7 @@ describe('warning before the end of the sign-in', () => {
     });
 
     it('a new sign-in comes back to the same page', async () => {
-      const page = await TestPage.open('/offerte', 'COMPANY', MINUTE);
+      const page = await TestPage.open('/offerte', 'HOST_TUTOR', MINUTE);
       await pass(page, MINUTE + COPY + 15);
       await page.click('Accedi di nuovo');
       await vi.waitFor(() => expect(left).toHaveLength(1));
@@ -266,7 +267,7 @@ describe('warning before the end of the sign-in', () => {
         expires_in: 600,
         login_expires_in: 60 * MINUTE,
       });
-      await back.reply('GET', '/api/me', userOf('PROFESSOR'));
+      await back.reply('GET', '/api/me', userOf('PROMOTER_TUTOR'));
       await back.arrive('/tirocini');
       await back.reply('GET', '/api/internships', pageOf([internship()]));
       await back.see('Mario Rossi');
@@ -274,7 +275,7 @@ describe('warning before the end of the sign-in', () => {
     });
 
     it('nothing is left of the register opened from the menu, nor of the day being written', async () => {
-      const page = await TestPage.open('/registro', 'STUDENT', MINUTE);
+      const page = await TestPage.open('/registro', 'TRAINEE', MINUTE);
       await page.reply('GET', '/api/internships', pageOf([internship()]));
       await page.reply('GET', '/api/internships/i-1', internship());
       await page.reply('GET', '/api/internships/i-1/register', register([entry()]));
@@ -313,7 +314,7 @@ describe('warning before the end of the sign-in', () => {
     });
 
     it('nothing is left of what was kept after a reading that failed', async () => {
-      const page = await TestPage.open('/registro', 'STUDENT', MINUTE);
+      const page = await TestPage.open('/registro', 'TRAINEE', MINUTE);
       await page.reply('GET', '/api/internships', pageOf([internship()]));
       await page.reply('GET', '/api/internships/i-1', internship());
       await page.reply('GET', '/api/internships/i-1/register', register([entry()]));
@@ -332,23 +333,23 @@ describe('warning before the end of the sign-in', () => {
 
     it('the requests still on their way are cancelled, and bring nothing back', async () => {
       const page = await TestPage.open('/utenti', 'ADMIN', MINUTE);
-      const professor = managed('PROFESSOR');
-      await page.reply('GET', '/api/users', pageOf([professor]));
-      await page.see(professor.email);
+      const promoterTutor = managed('PROMOTER_TUTOR');
+      await page.reply('GET', '/api/users', pageOf([promoterTutor]));
+      await page.see(promoterTutor.email);
       // One is waiting in a window, the other in the page below.
       await page.click(/^Disattiva/);
-      const professors = await page.request('GET', '/api/professors');
-      await page.fill('Ruolo', 'STUDENT');
+      const promoterTutors = await page.request('GET', '/api/promoter-tutors');
+      await page.fill('Ruolo', 'TRAINEE');
       const users = await page.request('GET', '/api/users');
       await pass(page, MINUTE + COPY - 15);
       expect(page.dialog).not.toBeNull();
-      expect([professors.cancelled, users.cancelled]).toEqual([false, false]);
+      expect([promoterTutors.cancelled, users.cancelled]).toEqual([false, false]);
 
       await pass(page, 30);
       expectNothingLeft(page);
       expect(page.root.innerHTML).not.toMatch(/example\.test|<table/);
       // The browser drops the answers, if they come.
-      expect([professors.cancelled, users.cancelled]).toEqual([true, true]);
+      expect([promoterTutors.cancelled, users.cancelled]).toEqual([true, true]);
       expect(page.pendingRequests()).toEqual([]);
       expect(left).toEqual([]);
     });

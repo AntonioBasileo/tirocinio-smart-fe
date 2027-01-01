@@ -21,7 +21,7 @@ describe('login', () => {
     page.goTo(`/auth/callback?code=c-1&state=${state}&iss=${encodeURIComponent(location.origin)}`);
     await page.reply('POST', '/api/oauth/token', { access_token: 'a', refresh_token: 'r' });
     await page.reply('GET', '/api/me', userOf('ADMIN'));
-    await page.arrive('/aziende');
+    await page.arrive('/soggetti-ospitanti');
   });
 
   it('explains wrong credentials and lets the user try again', async () => {
@@ -67,7 +67,7 @@ describe('login', () => {
     [429, 'TOO_MANY_REQUESTS', 'Troppi tentativi. Riprova più tardi.'],
   ])('stays there after a %i %s', async (status, code, message) => {
     const page = await TestPage.open('/accedi', null);
-    await page.fill('Email', 'demo-studente-1@studenti.unisa.it');
+    await page.fill('Email', 'demo-tirocinante-1@example.com');
     await page.fill('Password', TEMPORARY);
     await page.click('Accedi');
     await page.fail('POST', LOGIN, status, code);
@@ -77,12 +77,12 @@ describe('login', () => {
     expect(TestBed.inject(Session).takeFirstAccess()).toBeNull();
     // It can be tried again.
     expect(page.button('Accedi').disabled).toBe(false);
-    expect(page.field('Email').value).toBe('demo-studente-1@studenti.unisa.it');
+    expect(page.field('Email').value).toBe('demo-tirocinante-1@example.com');
   });
 });
 
 describe('first access with a temporary password', () => {
-  const EMAIL = 'demo-studente-1@studenti.unisa.it';
+  const EMAIL = 'demo-tirocinante-1@example.com';
   const OWN = 'una-mia-password';
   const NEW = 'Nuova password';
   const REPEAT = 'Ripeti la nuova password';
@@ -117,7 +117,7 @@ describe('first access with a temporary password', () => {
     // Nothing has been opened yet.
     expect(left).toHaveLength(1);
     await choose(page, OWN);
-    const { request } = await page.reply('POST', FIRST, userOf('STUDENT'));
+    const { request } = await page.reply('POST', FIRST, userOf('TRAINEE'));
     expect(request.body).toEqual({
       email: EMAIL,
       temporaryPassword: TEMPORARY,
@@ -133,7 +133,7 @@ describe('first access with a temporary password', () => {
     const state = new URLSearchParams(left[1].split('?')[1]).get('state');
     page.goTo(`/auth/callback?code=c-1&state=${state}&iss=${encodeURIComponent(location.origin)}`);
     await page.reply('POST', '/api/oauth/token', { access_token: 'a', refresh_token: 'r' });
-    await page.reply('GET', '/api/me', userOf('STUDENT'));
+    await page.reply('GET', '/api/me', userOf('TRAINEE'));
     await page.arrive('/offerte');
   });
 
@@ -142,7 +142,7 @@ describe('first access with a temporary password', () => {
     async (next) => {
       const page = await open(`/accedi?next=${encodeURIComponent(next)}`);
       await choose(page, OWN);
-      await page.reply('POST', FIRST, userOf('STUDENT'));
+      await page.reply('POST', FIRST, userOf('TRAINEE'));
       await vi.waitFor(() => expect(left).toHaveLength(2));
       expect(left[1]).toMatch(/^\/api\/oauth\/authorize\?response_type=code&/);
     },
@@ -158,7 +158,7 @@ describe('first access with a temporary password', () => {
     await choose(page, OWN);
     // The controls hold what is being written, and nothing else does.
     expect(tracesOf(OWN, written)).toEqual(['controls']);
-    await page.reply('POST', FIRST, userOf('STUDENT'));
+    await page.reply('POST', FIRST, userOf('TRAINEE'));
     await vi.waitFor(() => expect(left).toHaveLength(2));
     expect(tracesOf(TEMPORARY, written)).toEqual([]);
     expect(tracesOf(OWN, written)).toEqual(['controls']);
@@ -249,7 +249,7 @@ describe('first access with a temporary password', () => {
     await page.settle();
     expect(page.alerts()).toEqual([message]);
     await choose(page, 'un-altra-ancora');
-    await page.reply('POST', FIRST, userOf('STUDENT'));
+    await page.reply('POST', FIRST, userOf('TRAINEE'));
     await vi.waitFor(() => expect(left).toHaveLength(2));
   });
 
@@ -288,7 +288,7 @@ describe('first access with a temporary password', () => {
       expect(values(page)).toEqual(['', '', '', '']);
       expect(page.pendingRequests()).toEqual([]);
       await send(page);
-      const { request } = await page.reply('POST', FIRST, userOf('STUDENT'));
+      const { request } = await page.reply('POST', FIRST, userOf('TRAINEE'));
       expect(request.body).toEqual({
         email: EMAIL,
         temporaryPassword: TEMPORARY,
@@ -308,7 +308,7 @@ describe('first access with a temporary password', () => {
       await page.fill('Email', EMAIL);
       await page.fill('Password', OWN);
       await page.click('Accedi');
-      await page.reply('POST', LOGIN, userOf('STUDENT'));
+      await page.reply('POST', LOGIN, userOf('TRAINEE'));
       await vi.waitFor(() => expect(left).toHaveLength(2));
       expect(left[1]).toBe(left[0]);
     });
@@ -318,7 +318,7 @@ describe('first access with a temporary password', () => {
       async (next) => {
         const page = await openForm(`/accedi?next=${encodeURIComponent(next)}`);
         await send(page);
-        await page.reply('POST', FIRST, userOf('STUDENT'));
+        await page.reply('POST', FIRST, userOf('TRAINEE'));
         await vi.waitFor(() => expect(left).toHaveLength(2));
         expect(left[1]).toMatch(/^\/api\/oauth\/authorize\?response_type=code&/);
       },
@@ -426,7 +426,7 @@ describe('first access with a temporary password', () => {
     });
 
     it('takes the place of the account that is signed in, only once it is accepted', async () => {
-      const page = await TestPage.open('/profilo', 'STUDENT');
+      const page = await TestPage.open('/profilo', 'TRAINEE');
       const session = TestBed.inject(Session);
       const oauth = TestBed.inject(OAuth);
       const before = oauth.accessToken;
@@ -438,10 +438,10 @@ describe('first access with a temporary password', () => {
       await page.settle();
       expect(refused.request.headers.has('Authorization')).toBe(false);
       expect(page.alerts()).toEqual(['Email o password non corretti.']);
-      expect(session.user()?.role).toBe('STUDENT');
+      expect(session.user()?.role).toBe('TRAINEE');
       expect(oauth.accessToken).toBe(before);
       await page.click('Salva e accedi');
-      await page.reply('POST', FIRST, userOf('PROFESSOR'));
+      await page.reply('POST', FIRST, userOf('PROMOTER_TUTOR'));
       await vi.waitFor(() => expect(left).toHaveLength(1));
       expect(oauth.accessToken).toBeNull();
       expect(session.user()).toBeFalsy();

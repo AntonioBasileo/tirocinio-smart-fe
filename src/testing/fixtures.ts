@@ -7,7 +7,7 @@ import {
   Register,
   RegisterEntry,
   Role,
-  StudentProfile,
+  TraineeProfile,
 } from '../app/core/models';
 import { userOf } from './page';
 
@@ -22,10 +22,10 @@ export const pageOf = <T>(items: T[], total = items.length): Page<T> => ({
 
 export const offer = (data: Partial<Offer> = {}): Offer => ({
   id: 'o-1',
-  company: { id: 'c-1', name: 'Tech Salerno' },
+  hostOrganization: { id: 'c-1', name: 'Tech Salerno' },
+  hostTutor: { id: 'h-1', firstName: 'Paolo', lastName: 'Esposito' },
   title: 'Sviluppo web',
   description: 'Un prodotto reale.',
-  degreeLevel: 'BACHELOR',
   requiredHours: 300,
   hardSkills: ['Angular'],
   softSkills: ['Lavoro di squadra'],
@@ -37,15 +37,16 @@ export const offer = (data: Partial<Offer> = {}): Offer => ({
 export const internship = (data: Partial<Internship> = {}): Internship => ({
   id: 'i-1',
   status: 'ACTIVE',
-  student: {
+  trainee: {
     id: 's-1',
     firstName: 'Mario',
     lastName: 'Rossi',
-    email: 'demo-studente-1@studenti.unisa.it',
+    email: 'demo-tirocinante-1@example.com',
   },
-  professor: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
-  offer: { id: 'o-1', title: 'Sviluppo web', degreeLevel: 'BACHELOR' },
-  company: { id: 'c-1', name: 'Tech Salerno' },
+  promoterTutor: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
+  hostTutor: { id: 'h-1', firstName: 'Paolo', lastName: 'Esposito' },
+  offer: { id: 'o-1', title: 'Sviluppo web' },
+  hostOrganization: { id: 'c-1', name: 'Tech Salerno' },
   requiredHours: 300,
   loggedMinutes: 600,
   approvedMinutes: 90,
@@ -67,7 +68,7 @@ export const entry = (data: Partial<RegisterEntry> = {}): RegisterEntry => ({
   minutes: 240,
   status: 'PENDING',
   rejectionReason: null,
-  createdBy: { id: 's-1', firstName: 'Mario', lastName: 'Rossi', role: 'STUDENT' },
+  createdBy: { id: 's-1', firstName: 'Mario', lastName: 'Rossi', role: 'TRAINEE' },
   approvedAt: null,
   ...data,
 });
@@ -86,16 +87,15 @@ export function register(entries: RegisterEntry[], data: Partial<Register> = {})
   };
 }
 
-export const student = (data: Partial<StudentProfile> = {}): StudentProfile => ({
+export const trainee = (data: Partial<TraineeProfile> = {}): TraineeProfile => ({
   id: 's-1',
   firstName: 'Mario',
   lastName: 'Rossi',
-  email: 'demo-studente-1@studenti.unisa.it',
-  studentNumber: '0512100001',
-  degreeLevel: 'BACHELOR',
+  email: 'demo-tirocinante-1@example.com',
+  traineeCode: '0512100001',
   hardSkills: ['Angular'],
   softSkills: [],
-  professor: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
+  promoterTutor: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
   ...data,
 });
 
@@ -125,8 +125,8 @@ export const notification = (data: Partial<AppNotification> = {}): AppNotificati
   type: 'HOURS_REACHED',
   internshipId: null,
   offerTitle: null,
-  companyName: null,
-  professor: null,
+  hostOrganizationName: null,
+  promoterTutor: null,
   administrator: null,
   actor: null,
   createdAt: '2026-05-01T10:00:00Z',

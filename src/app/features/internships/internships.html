@@ -1,6 +1,6 @@
 <app-page-header [heading]="title[0]" kicker="Tirocinio">
   <p subtitle>{{ title[1] }}</p>
-  @if (role !== 'STUDENT') {
+  @if (role !== 'TRAINEE') {
     <div class="field">
       <label for="status">Stato</label>
       <select #filter id="status" class="input" (change)="status.set($any(filter.value))">
@@ -22,11 +22,11 @@
   [resource]="internships"
   [empty]="internships.hasValue() && !internships.value().total"
   emptyText="Non ci sono tirocini da mostrare."
-  [emptyHint]="role === 'STUDENT' ? 'Scegli un’offerta: la richiesta va al professore.' : ''"
+  [emptyHint]="role === 'TRAINEE' ? 'Scegli un’offerta: la richiesta va al tutor ospitante.' : ''"
   emptyIcon="case"
   (retry)="internships.reload()"
 >
-  @if (role === 'STUDENT') {
+  @if (role === 'TRAINEE') {
     <a appButton="primary" icon="offer" routerLink="/offerte">Scegli un’offerta</a>
   }
 </app-state>
@@ -38,35 +38,37 @@
         <div class="head">
           <div>
             <h2>{{ item.offer.title }}</h2>
-            <p class="muted">{{ item.company.name }}</p>
+            <p class="muted">{{ item.hostOrganization.name }}</p>
           </div>
           <app-badge [tone]="tones[labels[item.status].tone]">
             {{ labels[item.status].label }}
           </app-badge>
         </div>
-        @if (role !== 'STUDENT') {
+        @if (role !== 'TRAINEE') {
           <div class="who">
-            <app-avatar [person]="item.student" />
+            <app-avatar [person]="item.trainee" />
             <div>
-              <strong>{{ item.student.firstName }} {{ item.student.lastName }}</strong>
-              <span class="muted">{{ item.student.email }}</span>
+              <strong>{{ item.trainee.firstName }} {{ item.trainee.lastName }}</strong>
+              <span class="muted">{{ item.trainee.email }}</span>
             </div>
           </div>
         }
         <p class="muted">
-          @if (role !== 'PROFESSOR') {
-            Professore: {{ item.professor.firstName }} {{ item.professor.lastName }}<br />
+          @if (role !== 'HOST_TUTOR') {
+            Tutor ospitante: {{ item.hostTutor.firstName }} {{ item.hostTutor.lastName }}<br />
+          }
+          @if (role !== 'PROMOTER_TUTOR') {
+            Tutor promotore: {{ item.promoterTutor.firstName }} {{ item.promoterTutor.lastName
+            }}<br />
           }
           Richiesto il {{ item.requestedAt | date: 'd MMM y' }}
         </p>
-        @if (
-          item.status === 'ACTIVE' || item.status === 'COMPLETED' || item.status === 'INTERRUPTED'
-        ) {
+        @if (hasStarted(item.status)) {
           <div>
             <progress
               [max]="item.requiredHours * 60"
               [value]="item.loggedMinutes"
-              [attr.aria-label]="'Ore svolte da ' + item.student.firstName"
+              [attr.aria-label]="'Ore svolte da ' + item.trainee.firstName"
             ></progress>
             <span class="muted">
               {{ item.loggedMinutes | duration }} di {{ item.requiredHours }} h · approvate
@@ -77,7 +79,7 @@
         @if (item.status === 'REJECTED') {
           <p class="notice warning">
             Rifiutato
-            {{ item.rejectedBy === 'COMPANY' ? 'dall’azienda' : 'dal professore' }}:
+            {{ item.rejectedBy === 'HOST' ? 'dal tutor ospitante' : 'dal tutor promotore' }}:
             {{ item.rejectionReason }}
           </p>
         }
@@ -87,22 +89,17 @@
           </p>
         }
         <div class="actions">
-          @if (
-            role !== 'ADMIN' &&
-            (item.status === 'ACTIVE' ||
-              item.status === 'COMPLETED' ||
-              item.status === 'INTERRUPTED')
-          ) {
+          @if (role !== 'ADMIN' && hasStarted(item.status)) {
             <a appButton icon="register" [routerLink]="['/tirocini', item.id, 'registro']">
               Registro presenze&ngsp;<span class="visually-hidden"
-                >di {{ item.student.lastName }}, {{ item.offer.title }}</span
+                >di {{ item.trainee.lastName }}, {{ item.offer.title }}</span
               >
             </a>
           }
           @if (role === 'ADMIN' && item.status === 'ACTIVE') {
             <button type="button" appButton="danger" icon="stop" (click)="interrupting.set(item)">
               Interrompi
-              <span class="visually-hidden">il tirocinio di {{ item.student.lastName }}</span>
+              <span class="visually-hidden">il tirocinio di {{ item.trainee.lastName }}</span>
             </button>
           }
           @if (canDecide(role, item.status)) {
@@ -113,18 +110,15 @@
               [disabled]="busy()"
               (click)="decide(item, 'approve')"
             >
-              {{ role === 'COMPANY' ? 'Accetta' : 'Approva' }}
-              <span class="visually-hidden">la richiesta di {{ item.student.lastName }}</span>
+              {{ role === 'HOST_TUTOR' ? 'Accetta' : 'Attiva' }}
+              <span class="visually-hidden">la richiesta di {{ item.trainee.lastName }}</span>
             </button>
             <button type="button" appButton="danger" icon="x" (click)="rejecting.set(item)">
               Rifiuta
-              <span class="visually-hidden">la richiesta di {{ item.student.lastName }}</span>
+              <span class="visually-hidden">la richiesta di {{ item.trainee.lastName }}</span>
             </button>
           }
-          @if (
-            role === 'STUDENT' &&
-            (item.status === 'PENDING_PROFESSOR' || item.status === 'PENDING_COMPANY')
-          ) {
+          @if (role === 'TRAINEE' && isWaiting(item.status)) {
             <button
               type="button"
               appButton="danger"
@@ -151,7 +145,7 @@
 }
 @if (rejecting(); as item) {
   <app-reason-dialog
-    [heading]="'Rifiuta la richiesta di ' + item.student.firstName"
+    [heading]="'Rifiuta la richiesta di ' + item.trainee.firstName"
     [error]="refusal()"
     (confirmed)="decide(item, 'reject', $event)"
     (closed)="abandon()"

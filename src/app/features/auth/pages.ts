@@ -10,16 +10,27 @@ import { FieldError, submission } from '../../shared/forms';
 import { Button } from '../../shared/button';
 import { Icon } from '../../shared/icon';
 import { Logo } from '../../shared/logo';
+import { OrganizationMark } from '../../shared/organization-mark';
 
 @Component({
   selector: 'app-login',
-  imports: [Button, FieldError, FormField, FormRoot, Icon, Logo, NgComponentOutlet],
+  imports: [
+    Button,
+    FieldError,
+    FormField,
+    FormRoot,
+    Icon,
+    Logo,
+    OrganizationMark,
+    NgComponentOutlet,
+  ],
   template: `
     <main class="auth">
       <div class="card">
         <app-logo [size]="48" />
+        <app-organization />
         <div>
-          <p class="kicker">Università degli Studi di Salerno</p>
+          <p class="kicker">Gestione dei tirocini</p>
           <h1 #title tabindex="-1">Accedi ai tuoi tirocini</h1>
         </div>
         @if (refused) {
@@ -43,7 +54,7 @@ import { Logo } from '../../shared/logo';
                 class="input"
                 type="email"
                 autocomplete="username"
-                placeholder="nome-utente@studenti.unisa.it"
+                placeholder="nome@example.com"
                 [formField]="form.email"
               />
             </div>

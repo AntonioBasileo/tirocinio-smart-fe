@@ -1,7 +1,6 @@
 /** Shapes of the data exchanged with the back end, under /api. */
 
-export type Role = 'STUDENT' | 'PROFESSOR' | 'COMPANY' | 'ADMIN';
-export type DegreeLevel = 'BACHELOR' | 'MASTER';
+export type Role = 'TRAINEE' | 'PROMOTER_TUTOR' | 'HOST_TUTOR' | 'ADMIN';
 
 export interface Page<T> {
   items: T[];
@@ -16,36 +15,46 @@ export interface PersonRef {
   lastName: string;
 }
 
-/** A professor to choose from. The email is given to the admin only. */
-export type ProfessorChoice = PersonRef & { email?: string | null };
+/** A promoter tutor to choose from. The email is given to the admin only. */
+export type PromoterTutorChoice = PersonRef & { email?: string | null };
 
 export interface User extends PersonRef {
   email: string;
   role: Role;
-  companyId: string | null;
+  /** Only of host tutors. */
+  hostOrganizationId: string | null;
 }
 
 export type ManagedUser = User & {
   status: 'ACTIVE' | 'DISABLED';
-  /** Only of students. */
-  studentNumber?: string | null;
+  /** Only of trainees, who may have none. */
+  traineeCode?: string | null;
+  /** Only of host tutors who belong to an organization. */
+  hostOrganizationName?: string | null;
   /** The password is a temporary one, still to be replaced. */
   mustChangePassword: boolean;
   /** When that one stops being good; in the past once it has. */
   temporaryPasswordExpiresAt: string | null;
 };
 
-export type NewUser = { email: string; firstName: string; lastName: string } & (
-  | { role: 'ADMIN' | 'PROFESSOR' }
-  | {
-      role: 'STUDENT';
-      studentNumber: string;
-      degreeLevel: DegreeLevel;
-      hardSkills: string[];
-      softSkills: string[];
-      professorId?: string | null;
-    }
-);
+export interface NewPerson {
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+
+/** Host tutors are not here: they are added to their organization. */
+export type NewUser = NewPerson &
+  (
+    | { role: 'ADMIN' | 'PROMOTER_TUTOR' }
+    | {
+        role: 'TRAINEE';
+        traineeCode?: string | null;
+        hardSkills: string[];
+        softSkills: string[];
+        promoterTutorId?: string | null;
+      }
+  );
 
 /** The temporary password is in this answer only. */
 export interface UserWithPassword {
@@ -56,7 +65,7 @@ export interface UserWithPassword {
 
 export type AgreementStatus = 'ACTIVE' | 'INACTIVE';
 
-export interface Company {
+export interface HostOrganization {
   id: string;
   name: string;
   vatNumber: string;
@@ -64,29 +73,29 @@ export interface Company {
   website: string | null;
   description: string | null;
   agreementStatus: AgreementStatus;
-  delegate: ManagedUser;
 }
 
-export interface CompanyWithPassword {
-  company: Company;
+export interface HostOrganizationWithPassword {
+  hostOrganization: HostOrganization;
   temporaryPassword: string;
   expiresAt: string;
 }
 
-export interface CompanyInput {
+export interface HostOrganizationInput {
   name: string;
   vatNumber: string;
   city: string | null;
   website: string | null;
   description: string | null;
-  delegate: { email: string; firstName: string; lastName: string };
+  /** The first tutor. */
+  tutor: NewPerson;
 }
 
 export interface OfferInput {
-  companyId: string | null;
+  /** Chosen by the admin; that of a host tutor is themselves, and null is sent. */
+  hostTutorId: string | null;
   title: string;
   description: string;
-  degreeLevel: DegreeLevel;
   requiredHours: number;
   hardSkills: string[];
   softSkills: string[];
@@ -94,37 +103,36 @@ export interface OfferInput {
   status: 'OPEN' | 'CLOSED';
 }
 
-export type Offer = Omit<OfferInput, 'companyId'> & {
+export type Offer = Omit<OfferInput, 'hostTutorId'> & {
   id: string;
-  company: { id: string; name: string };
+  hostOrganization: { id: string; name: string };
+  hostTutor: PersonRef;
 };
 
 export interface HourDefaults {
-  bachelor: number;
-  master: number;
+  hours: number;
 }
 
-export interface StudentProfile extends PersonRef {
+export interface TraineeProfile extends PersonRef {
   email: string;
-  studentNumber: string;
-  degreeLevel: DegreeLevel;
+  traineeCode: string | null;
   hardSkills: string[];
   softSkills: string[];
-  professor: PersonRef | null;
+  promoterTutor: PersonRef | null;
 }
 
 export interface Proposal {
   id: string;
-  student: PersonRef;
-  professor: PersonRef;
+  trainee: PersonRef;
+  promoterTutor: PersonRef;
   offer: Offer;
   message: string | null;
   createdAt: string;
 }
 
 export type InternshipStatus =
-  | 'PENDING_PROFESSOR'
-  | 'PENDING_COMPANY'
+  | 'PENDING_HOST'
+  | 'PENDING_PROMOTER'
   | 'ACTIVE'
   | 'REJECTED'
   | 'CANCELLED'
@@ -134,10 +142,11 @@ export type InternshipStatus =
 export interface Internship {
   id: string;
   status: InternshipStatus;
-  student: PersonRef & { email: string };
-  professor: PersonRef;
-  offer: { id: string; title: string; degreeLevel: DegreeLevel };
-  company: { id: string; name: string };
+  trainee: PersonRef & { email: string };
+  promoterTutor: PersonRef;
+  hostTutor: PersonRef;
+  offer: { id: string; title: string };
+  hostOrganization: { id: string; name: string };
   requiredHours: number;
   loggedMinutes: number;
   approvedMinutes: number;
@@ -145,7 +154,7 @@ export interface Internship {
   startedAt: string | null;
   completedAt: string | null;
   rejectionReason: string | null;
-  rejectedBy: 'PROFESSOR' | 'COMPANY' | null;
+  rejectedBy: 'PROMOTER' | 'HOST' | null;
   interruptedAt?: string | null;
   interruptionReason?: string | null;
 }
@@ -166,7 +175,7 @@ export type RegisterEntry = RegisterEntryInput & {
   minutes: number;
   status: EntryStatus;
   rejectionReason: string | null;
-  createdBy: PersonRef & { role: 'STUDENT' | 'PROFESSOR' };
+  createdBy: PersonRef & { role: 'TRAINEE' | 'PROMOTER_TUTOR' };
   approvedAt: string | null;
 };
 
@@ -175,7 +184,7 @@ export interface Register {
   requiredMinutes: number;
   loggedMinutes: number;
   approvedMinutes: number;
-  finalApproval: { approvedAt: string; professorId: string } | null;
+  finalApproval: { approvedAt: string; promoterTutorId: string } | null;
   entries: RegisterEntry[];
 }
 
@@ -187,18 +196,22 @@ export interface AppNotification {
     | 'INTERNSHIP_REQUEST_REMOVED'
     | 'INTERNSHIP_INTERRUPTED'
     | 'PASSWORD_RESET_BY_ADMIN'
-    | 'PROFESSOR_CHANGED'
-    | 'STUDENTS_ASSIGNED'
-    | 'PROFESSOR_DEACTIVATED'
+    | 'PROMOTER_TUTOR_CHANGED'
+    | 'TRAINEES_ASSIGNED'
+    | 'PROMOTER_TUTOR_DEACTIVATED'
     | 'ACCOUNT_DEACTIVATED'
-    | 'DELEGATE_REPLACED'
+    | 'HOST_TUTOR_CHANGED'
+    | 'OFFERS_ASSIGNED'
+    | 'HOST_TUTOR_DEACTIVATED'
     | 'ADMIN_DEACTIVATED'
     | 'ADMIN_PASSWORD_RESET';
   internshipId: string | null;
   offerTitle?: string | null;
-  companyName?: string | null;
-  /** The new professor of a student, or the one deactivated. */
-  professor?: PersonRef | null;
+  hostOrganizationName?: string | null;
+  /** The new promoter tutor of a trainee, or the one deactivated. */
+  promoterTutor?: PersonRef | null;
+  /** The new tutor of the offers, or the one deactivated. */
+  hostTutor?: PersonRef | null;
   /** The administrator deactivated or given a new password, and who did it. */
   administrator?: PersonRef | null;
   actor?: PersonRef | null;
@@ -223,4 +236,26 @@ export interface Recommendations {
     missingSkills: string[];
     explanation: string;
   }[];
+}
+
+export interface AppFeatures {
+  feedback: boolean;
+  proposals: boolean;
+  recommendations: boolean;
+}
+
+export interface AppRules {
+  traineeCodeRequired: boolean;
+  /** 1 to 24, null for no limit. */
+  registerMaxHoursPerDay: number | null;
+  registerWeekendsAllowed: boolean;
+  /** Calendar days from the day worked, 0 to 365, null for no limit. */
+  registerEntryDeadlineDays: number | null;
+}
+
+/** What the admin reads and writes, whole. */
+export interface AppSettings {
+  version: number;
+  features: AppFeatures;
+  rules: AppRules;
 }

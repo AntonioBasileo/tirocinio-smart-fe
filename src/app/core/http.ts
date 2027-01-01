@@ -1,3 +1,9 @@
+import {
+  CODE_REQUIRED_MESSAGE,
+  dailyLimitMessage,
+  deadlineMessage,
+  WEEKEND_MESSAGE,
+} from './rule-messages';
 import { HttpErrorResponse, HttpParams } from '@angular/common/http';
 
 /** Same origin as the front end, so that the browser sends the sign-in cookie. */
@@ -6,32 +12,31 @@ export const API_URL = '/api';
 const MESSAGES: Record<string, string> = {
   WRONG_PASSWORD: 'La password attuale non è corretta.',
   EMAIL_ALREADY_USED: 'Esiste già un utente con questa email.',
-  VAT_NUMBER_ALREADY_USED: 'Esiste già un’azienda con questa partita IVA.',
-  STUDENT_NUMBER_TAKEN: 'La matricola è già di un altro studente.',
+  VAT_NUMBER_ALREADY_USED: 'Esiste già un soggetto ospitante con questa partita IVA.',
+  TRAINEE_CODE_TAKEN: 'Il codice identificativo è già di un altro tirocinante.',
   PASSWORD_CHANGE_REQUIRED: 'Devi prima scegliere la tua password.',
   TEMPORARY_PASSWORD_EXPIRED:
     'La password provvisoria è scaduta: chiedine una nuova all’amministratore.',
   PASSWORD_ALREADY_CHOSEN: 'Hai già scelto la tua password: accedi con quella.',
   CANNOT_RESET_SELF: 'Per la tua password usa «Cambia password».',
   USER_DEACTIVATED: 'L’utente è disattivato.',
-  DELEGATE_REPLACED: 'Questo delegato è stato sostituito e non si può riattivare.',
   USER_NOT_DEACTIVATED: 'L’utente non è disattivato.',
   CANNOT_DEACTIVATE_SELF: 'Non puoi disattivare il tuo account.',
-  DELEGATE_CANNOT_BE_DEACTIVATED: 'Il delegato di un’azienda non si può disattivare.',
-  STUDENT_MUST_BE_ERASED: 'Uno studente non si disattiva: si può solo eliminare.',
-  REPLACEMENT_PROFESSOR_REQUIRED:
-    'Il professore ha studenti o tirocini aperti: scegli un sostituto.',
+  REPLACEMENT_HOST_TUTOR_REQUIRED:
+    'Il tutor ha delle offerte: scegli un sostituto. Se non ce ne sono, aggiungi prima un altro tutor.',
+  HOST_TUTOR_REQUIRED: 'Scegli il tutor ospitante.',
+  TRAINEE_MUST_BE_ERASED: 'Un tirocinante non si disattiva: si può solo eliminare.',
+  REPLACEMENT_PROMOTER_TUTOR_REQUIRED:
+    'Il tutor promotore ha tirocinanti o tirocini aperti: scegli un sostituto.',
   CONFIRMATION_MISMATCH: 'L’email non coincide.',
-  NOT_A_STUDENT: 'Si possono eliminare solo gli studenti.',
-  STUDENT_HAS_ACTIVE_INTERNSHIP: 'Lo studente ha un tirocinio attivo e non si può eliminare.',
-  COMPANY_REQUIRED: 'Scegli l’azienda.',
-  AGREEMENT_INACTIVE: 'La convenzione con l’azienda è disattivata.',
-  PROFESSOR_REQUIRED: 'Prima scegli il professore nel tuo profilo.',
-  PROFESSOR_LOCKED: 'Non puoi cambiare professore con un tirocinio in corso o in attesa.',
+  NOT_A_TRAINEE: 'Si possono eliminare solo i tirocinanti.',
+  TRAINEE_HAS_ACTIVE_INTERNSHIP: 'Il tirocinante ha un tirocinio attivo e non si può eliminare.',
+  AGREEMENT_INACTIVE: 'La convenzione con il soggetto ospitante è disattivata.',
+  PROMOTER_TUTOR_REQUIRED: 'Prima scegli il tutor promotore nel tuo profilo.',
+  PROMOTER_TUTOR_LOCKED: 'Non puoi cambiare tutor promotore con un tirocinio in corso o in attesa.',
   INTERNSHIP_ALREADY_OPEN: 'Hai già un tirocinio in corso o in attesa di approvazione.',
   INTERNSHIP_STATE_INVALID: 'La richiesta è cambiata nel frattempo.',
   OFFER_NOT_AVAILABLE: 'L’offerta non è più disponibile.',
-  DEGREE_LEVEL_MISMATCH: 'L’offerta è riservata a un altro livello di laurea.',
   ENTRY_OVERLAP: 'L’orario si sovrappone a un’altra voce dello stesso giorno.',
   ENTRY_IN_FUTURE: 'Non puoi registrare giornate future.',
   ENTRY_BEFORE_START: 'Non puoi registrare giornate precedenti l’inizio del tirocinio.',
@@ -94,6 +99,30 @@ export function errorCode(error: unknown): unknown {
   return error instanceof HttpErrorResponse ? error.error?.code : undefined;
 }
 
+/** The refusals of the rules that the admin chooses, some with their number. */
+function ruleMessage(code: unknown, limit: unknown): string {
+  const number = typeof limit === 'number' ? limit : null;
+  switch (code) {
+    case 'ENTRY_DAILY_LIMIT_EXCEEDED':
+      return number === null
+        ? 'La giornata supera il massimo di ore al giorno.'
+        : dailyLimitMessage(number);
+    case 'ENTRY_DEADLINE_EXPIRED':
+      return number === null
+        ? 'Il termine per inserire questa giornata è scaduto.'
+        : deadlineMessage(number);
+    case 'ENTRY_ON_WEEKEND':
+      return WEEKEND_MESSAGE;
+    case 'TRAINEE_CODE_REQUIRED':
+      return CODE_REQUIRED_MESSAGE;
+    case 'FEATURE_DISABLED':
+      return 'Questa funzione non è attiva.';
+    case 'SETTINGS_CHANGED':
+      return 'Un altro amministratore ha salvato le impostazioni: la tua modifica non è stata salvata.';
+  }
+  return '';
+}
+
 /** What to tell the user about a request that failed. */
 export function errorMessage(error: unknown): string {
   if (error instanceof Refusal) {
@@ -101,6 +130,10 @@ export function errorMessage(error: unknown): string {
   }
   if (error instanceof HttpErrorResponse) {
     const code: unknown = error.error?.code;
+    const rule = ruleMessage(code, error.error?.limit);
+    if (rule) {
+      return rule;
+    }
     const field = fieldMessage(error.error?.errors);
     if (field) {
       return field;

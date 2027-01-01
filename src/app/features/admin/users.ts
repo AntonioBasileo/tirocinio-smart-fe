@@ -12,7 +12,7 @@ import { ConfirmDialog, Pager, State } from '../../shared/ui';
 import { PasswordHolder } from './keep-password';
 import { NewUserDialog } from './new-user-dialog';
 import { IssuedPassword, TemporaryPasswordDialog } from './temporary-password-dialog';
-import { DeactivateDialog, EraseDialog, StudentNumberDialog } from './user-dialogs';
+import { DeactivateDialog, EraseDialog, TraineeCodeDialog } from './user-dialogs';
 import { Avatar } from '../../shared/avatar';
 import { Button, IconButton } from '../../shared/button';
 import { Icon } from '../../shared/icon';
@@ -44,7 +44,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     Pager,
     State,
     StatusBadge,
-    StudentNumberDialog,
+    TraineeCodeDialog,
     TemporaryPasswordDialog,
   ],
   template: `
@@ -71,7 +71,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
             class="input"
             type="search"
             maxlength="100"
-            placeholder="Nome, cognome, email o matricola"
+            placeholder="Nome, cognome, email o codice"
             (input)="search.set(query.value)"
           />
         </div>
@@ -102,8 +102,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                     <div>
                       <strong>{{ user.firstName }} {{ user.lastName }}</strong>
                       <span class="muted">{{ user.email }}</span>
-                      @if (user.studentNumber) {
-                        <span class="muted">Matricola {{ user.studentNumber }}</span>
+                      @if (user.traineeCode) {
+                        <span class="muted">Codice {{ user.traineeCode }}</span>
+                      }
+                      @if (user.hostOrganizationName) {
+                        <span class="muted">{{ user.hostOrganizationName }}</span>
                       }
                     </div>
                   </div>
@@ -126,17 +129,17 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   }
                 </td>
                 <td class="row-actions">
-                  @if (user.role === 'STUDENT') {
+                  @if (user.role === 'TRAINEE') {
                     <button
                       type="button"
                       appIconButton
                       icon="pencil"
-                      [label]="'Matricola di ' + user.email"
+                      [label]="'Codice identificativo di ' + user.email"
                       (click)="numbering.set(user)"
                     ></button>
                   }
-                  @if (replacedDelegate(user)) {
-                    <span class="muted">Delegato sostituito</span>
+                  @if (withoutOrganization(user)) {
+                    <span class="muted">Senza soggetto ospitante</span>
                   } @else if (user.status === 'DISABLED') {
                     <button
                       type="button"
@@ -166,7 +169,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                       (click)="resetting.set(user)"
                     ></button>
                   }
-                  @if (user.role === 'STUDENT') {
+                  @if (user.role === 'TRAINEE') {
                     <button
                       type="button"
                       appIconButton="danger"
@@ -221,21 +224,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     @if (deactivating(); as user) {
       <app-deactivate-dialog
         [user]="user"
-        (saved)="changed('Utente disattivato: ' + user.email + '.')"
+        (saved)="deactivated(user, $event)"
         (closed)="deactivating.set(null)"
       />
     }
     @if (erasing(); as user) {
       <app-erase-dialog
         [user]="user"
-        (saved)="changed('Studente eliminato.')"
+        (saved)="changed('Tirocinante eliminato.')"
         (closed)="erasing.set(null)"
       />
     }
     @if (numbering(); as user) {
-      <app-student-number-dialog
+      <app-trainee-code-dialog
         [user]="user"
-        (saved)="changed('Matricola aggiornata.')"
+        (saved)="changed('Codice identificativo aggiornato.')"
         (closed)="numbering.set(null)"
       />
     }
@@ -311,14 +314,22 @@ export class Users implements PasswordHolder {
     return !!end && Date.parse(end) <= Date.now();
   }
 
-  /** Students are erased instead, and the delegate of a company stays. */
+  /** Trainees are erased instead. */
   protected canDeactivate(user: ManagedUser): boolean {
-    return user.id !== this.me && (user.role === 'PROFESSOR' || user.role === 'ADMIN');
+    return user.id !== this.me && user.role !== 'TRAINEE';
   }
 
-  /** A delegate who has been replaced is left without a company, and cannot come back. */
-  protected replacedDelegate(user: ManagedUser): boolean {
-    return user.role === 'COMPANY' && user.status === 'DISABLED' && !user.companyId;
+  /** A host tutor left without an organization cannot come back. */
+  protected withoutOrganization(user: ManagedUser): boolean {
+    return user.role === 'HOST_TUTOR' && user.status === 'DISABLED' && !user.hostOrganizationId;
+  }
+
+  protected deactivated(user: ManagedUser, deleted: boolean): void {
+    this.changed(
+      deleted
+        ? `Account cancellato, perché non era mai entrato: l’email ${user.email} è di nuovo libera.`
+        : `Utente disattivato: ${user.email}.`,
+    );
   }
 
   protected changed(message: string): void {

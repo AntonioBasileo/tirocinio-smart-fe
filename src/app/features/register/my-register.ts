@@ -4,11 +4,12 @@ import { NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 import { Api } from '../../core/api';
 import { Internship } from '../../core/models';
+import { isWaiting as isPending } from '../../core/permissions';
 import { isGone, kept } from '../../shared/kept';
 import { State } from '../../shared/ui';
 import { RegisterPage } from './register';
 
-/** The largest page of the back end: more than the requests of one student. */
+/** The largest page of the back end: more than the requests of one trainee. */
 const ALL = 100;
 
 /** When a completed or interrupted internship ended. */
@@ -17,14 +18,13 @@ const endOf = (item: Internship) => item.completedAt ?? item.interruptedAt ?? it
 const latest = (items: Internship[], date: (item: Internship) => string) =>
   [...items].sort((a, b) => date(b).localeCompare(date(a))).at(0);
 
-const isWaiting = ({ status }: Internship) =>
-  status === 'PENDING_PROFESSOR' || status === 'PENDING_COMPANY';
+const isWaiting = ({ status }: Internship) => isPending(status);
 import { Button } from '../../shared/button';
 import { Icon } from '../../shared/icon';
 import { PageHeader } from '../../shared/page-header';
 
 /**
- * The register of the student, reached from the menu: that of the internship in progress or of the
+ * The register of the trainee, reached from the menu: that of the internship in progress or of the
  * last one ended. Without either, why there is none.
  */
 @Component({
@@ -63,17 +63,19 @@ import { PageHeader } from '../../shared/page-header';
           <app-icon name="register" />
           @if (request(); as item) {
             <p>
-              La tua richiesta per <strong>{{ item.offer.title }}</strong> ({{ item.company.name }})
+              La tua richiesta per <strong>{{ item.offer.title }}</strong> ({{
+                item.hostOrganization.name
+              }})
               @switch (item.status) {
-                @case ('PENDING_PROFESSOR') {
-                  è in attesa del professore, poi toccherà all’azienda.
+                @case ('PENDING_HOST') {
+                  è in attesa del tutor ospitante, poi toccherà al tutor promotore.
                 }
-                @case ('PENDING_COMPANY') {
-                  è in attesa dell’azienda.
+                @case ('PENDING_PROMOTER') {
+                  è in attesa del tutor promotore.
                 }
                 @case ('REJECTED') {
                   è stata rifiutata
-                  {{ item.rejectedBy === 'COMPANY' ? 'dall’azienda' : 'dal professore' }}:
+                  {{ item.rejectedBy === 'HOST' ? 'dal tutor ospitante' : 'dal tutor promotore' }}:
                   {{ item.rejectionReason }}
                 }
                 @default {

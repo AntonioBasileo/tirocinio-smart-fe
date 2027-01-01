@@ -4,29 +4,29 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { EXPIRES_AT, managed, pageOf, TEMPORARY, withTemporary } from '../../../testing/fixtures';
 import { recordConsole, TestPage, tracesOf } from '../../../testing/page';
-import { Company } from '../../core/models';
+import { HostOrganization } from '../../core/models';
 import { Session } from '../../core/session';
-import { Companies } from './companies';
+import { HostOrganizations } from './host-organizations';
 import { IssuedPassword } from './temporary-password-dialog';
 import { Users } from './users';
 
 const MINUTE = 60;
 const USERS = '/api/users';
-const COMPANIES = '/api/companies';
+const ORGANIZATIONS = '/api/host-organizations';
 
-const anna = managed('PROFESSOR', {
+const anna = managed('PROMOTER_TUTOR', {
   id: 'p-1',
   firstName: 'Anna',
   lastName: 'Bianchi',
   email: 'anna@example.test',
 });
-const paolo = managed('COMPANY', {
+const paolo = managed('HOST_TUTOR', {
   id: 'd-1',
   firstName: 'Paolo',
   lastName: 'Esposito',
   email: 'hr@example.test',
 });
-const company = (delegate = managed('COMPANY')): Company => ({
+const organization: HostOrganization = {
   id: 'c-1',
   name: 'Tech Salerno',
   vatNumber: '01234567890',
@@ -34,12 +34,12 @@ const company = (delegate = managed('COMPANY')): Company => ({
   website: null,
   description: null,
   agreementStatus: 'ACTIVE',
-  delegate,
-});
+};
 
 const password = { temporaryPassword: TEMPORARY, expiresAt: EXPIRES_AT };
 const forUser = { user: withTemporary(anna), ...password };
-const forCompany = { company: company(withTemporary(paolo)), ...password };
+const forTutor = { user: withTemporary(paolo), ...password };
+const forOrganization = { hostOrganization: organization, ...password };
 
 async function openUsers(user = anna, secondsLeft?: number) {
   const page = await TestPage.open('/utenti', 'ADMIN', secondsLeft);
@@ -48,9 +48,9 @@ async function openUsers(user = anna, secondsLeft?: number) {
   return page;
 }
 
-async function openCompanies(secondsLeft?: number) {
-  const page = await TestPage.open('/aziende', 'ADMIN', secondsLeft);
-  await page.reply('GET', COMPANIES, pageOf([company()]));
+async function openOrganizations(secondsLeft?: number) {
+  const page = await TestPage.open('/soggetti-ospitanti', 'ADMIN', secondsLeft);
+  await page.reply('GET', ORGANIZATIONS, pageOf([organization]));
   await page.see('Tech Salerno');
   return page;
 }
@@ -70,7 +70,7 @@ interface Way {
   person: string;
   message: string;
   list: string;
-  holder: Type<Users | Companies>;
+  holder: Type<Users | HostOrganizations>;
 }
 
 /** Every way to a temporary password. */
@@ -80,8 +80,8 @@ const WAYS: Way[] = [
     ask: async (secondsLeft) => {
       const page = await openUsers(managed('ADMIN'), secondsLeft);
       await page.click('Nuovo utente');
-      await page.reply('GET', '/api/professors', []);
-      await page.pick('Ruolo', 'Professore');
+      await page.reply('GET', '/api/promoter-tutors', []);
+      await page.pick('Ruolo', 'Tutor promotore');
       await fillPerson(page, anna);
       await page.click('Crea utente');
       return page;
@@ -123,38 +123,39 @@ const WAYS: Way[] = [
     holder: Users,
   },
   {
-    name: 'a new company',
+    name: 'a new host organization',
     ask: async (secondsLeft) => {
-      const page = await openCompanies(secondsLeft);
-      await page.click('Nuova azienda');
+      const page = await openOrganizations(secondsLeft);
+      await page.click('Nuovo soggetto');
       await page.fill('Ragione sociale', 'Tech Salerno');
       await page.fill('Partita IVA', '01234567890');
       await fillPerson(page);
-      await page.click('Crea azienda');
+      await page.click('Crea soggetto ospitante');
       return page;
     },
-    request: ['POST', COMPANIES],
-    answer: forCompany,
+    request: ['POST', ORGANIZATIONS],
+    answer: forOrganization,
     person: 'Per Paolo Esposito (hr@example.test).',
-    message: 'Azienda creata.',
-    list: COMPANIES,
-    holder: Companies,
+    message: 'Soggetto ospitante creato.',
+    list: ORGANIZATIONS,
+    holder: HostOrganizations,
   },
   {
-    name: 'a new delegate',
+    name: 'a new host tutor',
     ask: async (secondsLeft) => {
-      const page = await openCompanies(secondsLeft);
-      await page.click(/^Sostituisci delegato/);
+      const page = await openOrganizations(secondsLeft);
+      await page.click('Tutor di Tech Salerno');
+      await page.reply('GET', `${ORGANIZATIONS}/c-1/tutors`, []);
       await fillPerson(page);
-      await page.click('Conferma sostituzione');
+      await page.click('Aggiungi tutor');
       return page;
     },
-    request: ['PUT', `${COMPANIES}/c-1/delegate`],
-    answer: forCompany,
+    request: ['POST', `${ORGANIZATIONS}/c-1/tutors`],
+    answer: forTutor,
     person: 'Per Paolo Esposito (hr@example.test).',
-    message: 'Delegato sostituito.',
-    list: COMPANIES,
-    holder: Companies,
+    message: 'Tutor aggiunto.',
+    list: ORGANIZATIONS,
+    holder: HostOrganizations,
   },
 ];
 
@@ -225,7 +226,7 @@ describe('temporary password', () => {
       expect(tracesOf(TEMPORARY, written)).toEqual([]);
 
       // The list that is read again does not bring it back.
-      const items = way.list === USERS ? [forUser.user] : [forCompany.company];
+      const items = way.list === USERS ? [forUser.user] : [organization];
       await page.reply('GET', way.list, pageOf<unknown>(items));
       await page.settle();
       expect(page.dialog).toBeNull();
@@ -252,7 +253,7 @@ describe('temporary password', () => {
       await page.settle();
       expect(page.text).toContain('I dati sono stati rimossi da questa pagina.');
       expect(page.dialog).toBeNull();
-      expect(page.component<Users | Companies>(way.holder)).toBeNull();
+      expect(page.component<Users | HostOrganizations>(way.holder)).toBeNull();
       expect(TestBed.inject(Session).user()).toBeNull();
       expect(tracesOf(TEMPORARY, written)).toEqual([]);
       expect(page.root.innerHTML).not.toMatch(/example\.test|Tech Salerno/);
@@ -276,7 +277,7 @@ describe('temporary password', () => {
   });
 
   describe.each(WAYS)('page of $name', (way) => {
-    const HERE = way.list === USERS ? '/utenti' : '/aziende';
+    const HERE = way.list === USERS ? '/utenti' : '/soggetti-ospitanti';
 
     /** The page is not the first one of the tab. */
     async function ask() {
@@ -364,7 +365,7 @@ describe('temporary password', () => {
     'window that asks for $name',
     (way) => {
       const locked = (page: TestPage) =>
-        ['Chiudi', 'Annulla'].map((name) => page.button(name, page.dialog!).disabled);
+        page.buttons(/^(Chiudi|Annulla)$/, page.dialog!).map(({ disabled }) => disabled);
 
       it('stays until the answer, whatever is pressed', async () => {
         const page = await way.ask();
@@ -404,8 +405,8 @@ describe('temporary password', () => {
       await page.click('Genera password provvisoria');
       const reset = await page.request(...WAYS[1].request);
       await page.click('Nuovo utente');
-      await page.reply('GET', '/api/professors', []);
-      await page.pick('Ruolo', 'Professore');
+      await page.reply('GET', '/api/promoter-tutors', []);
+      await page.pick('Ruolo', 'Tutor promotore');
       const sara = { ...anna, id: 'p-9', firstName: 'Sara', email: 'sara@example.test' };
       await fillPerson(page, sara);
       await page.click('Crea utente');

@@ -35,9 +35,11 @@
   height: 148px;
   border-radius: 50%;
   background: conic-gradient(
-    var(--primary) var(--approved),
-    #d9583a var(--approved) var(--logged),
-    var(--hover) var(--logged)
+    var(--surface) var(--start),
+    var(--primary) var(--start) var(--approved),
+    var(--surface) var(--approved) var(--from),
+    #d9583a var(--from) var(--to),
+    var(--hover) var(--to)
   );
 }
 

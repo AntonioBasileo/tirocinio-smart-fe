@@ -16,9 +16,9 @@ import { Button } from '../../shared/button';
       <form class="form" [formRoot]="form">
         <p>
           <strong>L’interruzione è definitiva.</strong> Il tirocinio di
-          {{ internship().student.firstName }} {{ internship().student.lastName }} presso
-          {{ internship().company.name }} si chiude: il registro non si potrà più compilare e le ore
-          svolte non valgono per un altro tirocinio.
+          {{ internship().trainee.firstName }} {{ internship().trainee.lastName }} presso
+          {{ internship().hostOrganization.name }} si chiude: il registro non si potrà più compilare
+          e le ore svolte non valgono per un altro tirocinio.
         </p>
         <div class="field">
           <label for="reason">Motivo dell’interruzione</label>
@@ -29,7 +29,7 @@ import { Button } from '../../shared/button';
             aria-describedby="reason-hint"
             [formField]="form.reason"
           ></textarea>
-          <p id="reason-hint" class="hint">Lo leggeranno lo studente, il professore e l’azienda.</p>
+          <p id="reason-hint" class="hint">Lo leggeranno il tirocinante e i due tutor.</p>
           <app-field-error [field]="form.reason" />
         </div>
         @if (error()) {

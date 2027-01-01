@@ -7,24 +7,25 @@ import { AppNotification, Role } from './core/models';
 import { OAuth } from './core/oauth';
 
 const HOME: Record<Role, string> = {
-  STUDENT: '/tirocini',
-  PROFESSOR: '/tirocini',
-  COMPANY: '/tirocini',
-  ADMIN: '/aziende',
+  TRAINEE: '/tirocini',
+  PROMOTER_TUTOR: '/tirocini',
+  HOST_TUTOR: '/tirocini',
+  ADMIN: '/soggetti-ospitanti',
 };
 
 const ALLOWED: [string, Role[]][] = [
-  ['/notifiche', ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN']],
-  ['/tirocini', ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN']],
-  ['/registro', ['STUDENT']],
-  ['/tirocini/i-1/registro', ['STUDENT', 'PROFESSOR', 'COMPANY']],
-  ['/offerte', ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN']],
-  ['/per-te', ['STUDENT']],
-  ['/proposte', ['STUDENT', 'PROFESSOR']],
-  ['/profilo', ['STUDENT']],
-  ['/studenti', ['PROFESSOR']],
-  ['/feedback', ['PROFESSOR', 'COMPANY']],
-  ['/aziende', ['ADMIN']],
+  ['/notifiche', ['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR', 'ADMIN']],
+  ['/tirocini', ['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR', 'ADMIN']],
+  ['/registro', ['TRAINEE']],
+  ['/tirocini/i-1/registro', ['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR']],
+  ['/offerte', ['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR', 'ADMIN']],
+  ['/per-te', ['TRAINEE']],
+  ['/proposte', ['TRAINEE', 'PROMOTER_TUTOR']],
+  ['/profilo', ['TRAINEE']],
+  ['/tirocinanti', ['PROMOTER_TUTOR']],
+  ['/feedback', ['PROMOTER_TUTOR', 'HOST_TUTOR']],
+  ['/soggetti-ospitanti', ['ADMIN']],
+  ['/impostazioni', ['ADMIN']],
   ['/utenti', ['ADMIN']],
 ];
 
@@ -70,26 +71,29 @@ describe('access to the pages', () => {
     '/invito',
     '/password-dimenticata',
     '/reimposta-password',
+    // Names of an earlier version, which may still be among the bookmarks.
+    '/aziende',
+    '/studenti',
   ])('%s is no longer a page', async (url) => {
-    const page = await TestPage.open(url, 'STUDENT');
-    expect(page.url).toBe(HOME.STUDENT);
+    const page = await TestPage.open(url, 'TRAINEE');
+    expect(page.url).toBe(HOME.TRAINEE);
   });
 
   it('asks who the user is only once', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     await TestBed.inject(Router).navigateByUrl('/offerte');
     expect(page.pendingRequests()).not.toContain('GET /api/me');
   });
 
   it('names the page in the title of the tab', async () => {
-    await TestPage.open('/tirocini', 'STUDENT');
+    await TestPage.open('/tirocini', 'TRAINEE');
     expect(TestBed.inject(Title).getTitle()).toBe('Tirocini · TirocinioSmart');
   });
 });
 
 describe('session', () => {
   it('stays on the page when an operation is only forbidden', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     await page.fail('GET', '/api/internships', 403);
     await page.see('Non hai i permessi per questa operazione.');
     expect(page.url).toBe('/tirocini');
@@ -98,10 +102,10 @@ describe('session', () => {
 
 describe('frame of the pages', () => {
   const MENU: Record<Role, string[]> = {
-    STUDENT: ['Tirocini', 'Registro presenze', 'Offerte', 'Per te IA', 'Proposte', 'Profilo'],
-    PROFESSOR: ['Tirocini', 'Studenti', 'Offerte', 'Proposte', 'Feedback'],
-    COMPANY: ['Tirocini', 'Offerte', 'Feedback'],
-    ADMIN: ['Aziende', 'Tirocini', 'Offerte', 'Utenti'],
+    TRAINEE: ['Tirocini', 'Registro presenze', 'Offerte', 'Per te IA', 'Proposte', 'Profilo'],
+    PROMOTER_TUTOR: ['Tirocini', 'Tirocinanti', 'Offerte', 'Proposte', 'Feedback'],
+    HOST_TUTOR: ['Tirocini', 'Offerte', 'Feedback'],
+    ADMIN: ['Soggetti ospitanti', 'Tirocini', 'Offerte', 'Utenti', 'Impostazioni'],
   };
 
   for (const role of Object.keys(MENU) as Role[]) {
@@ -116,7 +120,7 @@ describe('frame of the pages', () => {
   }
 
   it('logs out and forgets the user', async () => {
-    const page = await TestPage.open('/offerte', 'STUDENT');
+    const page = await TestPage.open('/offerte', 'TRAINEE');
     await page.click('Esci');
     await page.reply('POST', '/api/auth/logout', null);
     await page.arrive('/accedi');
@@ -127,7 +131,7 @@ describe('frame of the pages', () => {
   });
 
   it('says that the session is still open when the logout fails', async () => {
-    const page = await TestPage.open('/offerte', 'STUDENT');
+    const page = await TestPage.open('/offerte', 'TRAINEE');
     await page.click('Esci');
     await page.fail('POST', '/api/auth/logout', 503);
     await page.see('Uscita non riuscita. Server non raggiungibile.');
@@ -141,7 +145,7 @@ describe('frame of the pages', () => {
   ];
 
   it('tells on every page the latest notification not read, and how many there are', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     const { request } = await page.reply(
       'GET',
       NOTIFICATIONS,
@@ -166,7 +170,7 @@ describe('frame of the pages', () => {
   });
 
   it('says nothing when all of them are read', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     await page.reply('GET', NOTIFICATIONS, pageOf([]));
     await page.settle();
     expect(notices(page)).toEqual([]);
@@ -175,7 +179,7 @@ describe('frame of the pages', () => {
   });
 
   it('does not take a notification of an unknown type for another one', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     const type = 'NOT_KNOWN_YET' as AppNotification['type'];
     await page.reply('GET', NOTIFICATIONS, pageOf([notification({ type, internshipId: 'i-1' })]));
     await page.see('Hai una nuova notifica.');
@@ -183,7 +187,7 @@ describe('frame of the pages', () => {
   });
 
   it('reads the internships again from the menu, also when they are already open', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     await page.reply('GET', '/api/internships', pageOf([internship()]));
     await page.see('Attivo');
     page.root.querySelector<HTMLAnchorElement>('nav a[href="/tirocini"]')!.click();
@@ -192,7 +196,7 @@ describe('frame of the pages', () => {
   });
 
   it('keeps working when the notifications cannot be read', async () => {
-    const page = await TestPage.open('/tirocini', 'STUDENT');
+    const page = await TestPage.open('/tirocini', 'TRAINEE');
     await page.fail('GET', NOTIFICATIONS, 500);
     await page.reply('GET', '/api/internships', pageOf([internship()]));
     await page.see('Sviluppo web');
@@ -202,7 +206,7 @@ describe('frame of the pages', () => {
 
 describe('change of the password', () => {
   async function openDialog() {
-    const page = await TestPage.open('/offerte', 'PROFESSOR');
+    const page = await TestPage.open('/offerte', 'PROMOTER_TUTOR');
     await page.click('Cambia password');
     return page;
   }
@@ -232,7 +236,7 @@ describe('change of the password', () => {
     signIn();
     const page = await TestPage.create();
     page.goTo('/offerte');
-    await page.reply('GET', '/api/me', userOf('PROFESSOR'));
+    await page.reply('GET', '/api/me', userOf('PROMOTER_TUTOR'));
     await page.see('Password cambiata.');
     expect(sessionStorage.getItem('password.changed')).toBeNull();
   });

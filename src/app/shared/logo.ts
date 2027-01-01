@@ -34,7 +34,7 @@ import { booleanAttribute, Component, input, numberAttribute } from '@angular/co
       flex: none;
     }
     .ground {
-      fill: #0e4f52;
+      fill: var(--bar);
     }
     .arch {
       fill: #fbf7f0;
@@ -50,7 +50,7 @@ import { booleanAttribute, Component, input, numberAttribute } from '@angular/co
       fill: #fbf7f0;
     }
     :host([data-inverse]) .arch {
-      fill: #0e4f52;
+      fill: var(--bar);
     }
   `,
   host: { '[attr.data-inverse]': 'inverse() ? "" : null' },

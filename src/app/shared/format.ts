@@ -1,18 +1,16 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { DegreeLevel, EntryStatus, InternshipStatus, Role } from '../core/models';
-
-export const LEVELS: Record<DegreeLevel, string> = { BACHELOR: 'Triennale', MASTER: 'Magistrale' };
+import { EntryStatus, InternshipStatus, Role } from '../core/models';
 
 export const ROLES: Record<Role, string> = {
-  STUDENT: 'Studente',
-  PROFESSOR: 'Professore',
-  COMPANY: 'Azienda',
+  TRAINEE: 'Tirocinante',
+  PROMOTER_TUTOR: 'Tutor promotore',
+  HOST_TUTOR: 'Tutor ospitante',
   ADMIN: 'Amministratore',
 };
 
 export const INTERNSHIP_STATUS: Record<InternshipStatus, { label: string; tone: string }> = {
-  PENDING_PROFESSOR: { label: 'In attesa del professore', tone: 'amber' },
-  PENDING_COMPANY: { label: 'In attesa dell’azienda', tone: 'amber' },
+  PENDING_HOST: { label: 'In attesa del tutor ospitante', tone: 'amber' },
+  PENDING_PROMOTER: { label: 'In attesa del tutor promotore', tone: 'amber' },
   ACTIVE: { label: 'Attivo', tone: 'green' },
   REJECTED: { label: 'Rifiutato', tone: 'red' },
   CANCELLED: { label: 'Annullato', tone: '' },

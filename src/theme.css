@@ -150,9 +150,32 @@ h3 {
   padding-top: 8px;
 }
 
-/* Buttons next to each other are as large as each other, whatever they say. */
-.actions > [data-variant]:not([title]) {
-  flex: 0 0 min(260px, 100%);
+/*
+ * Buttons next to each other are as large as each other, whatever they say: the columns are all the
+ * same, and so are the rows. A longer text goes on a second line instead of widening its button.
+ */
+.actions:has(> [data-variant]:not([title])) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, min(280px, 100%));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  justify-content: start;
+}
+
+/* What is not one of those buttons has a line of its own. */
+.actions:has(> [data-variant]:not([title])) > :not([data-variant]) {
+  grid-column: 1 / -1;
+}
+
+.actions > [data-variant]:not([title]),
+.window-foot > [data-variant]:not([title]),
+.page-header .tools > [data-variant]:not([title]) {
+  height: auto;
+  min-width: 0;
+  min-height: var(--h);
+  padding-block: 4px;
+  text-align: center;
+  white-space: normal;
 }
 
 .filters {
@@ -457,6 +480,7 @@ dialog.window::backdrop {
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  grid-auto-rows: 1fr;
   gap: 8px;
   margin: 4px -24px -20px;
   padding: 16px 24px;
@@ -702,7 +726,10 @@ progress::-moz-progress-bar {
 
 /* On the phone the buttons with text that are next to each other have the same width. */
 @media (max-width: 600px) {
-  .actions > [data-variant]:not([title]),
+  .actions:has(> [data-variant]:not([title])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .table .row-actions > [data-variant]:not([title]) {
     flex: 1 1 100%;
   }

@@ -9,17 +9,23 @@ export interface NotificationText {
 const nameOf = (person: PersonRef | null | undefined) =>
   person ? `${person.firstName} ${person.lastName}` : '';
 
+/** Ends a sentence whose last word may be a name that has its own full stop, such as «S.r.l.». */
+const ended = (sentence: string) => (sentence.endsWith('.') ? sentence : `${sentence}.`);
+
 /**
  * What a notification says to a user of the given role. A type this version does not know, or one
  * without the data it needs, must not pass for another one.
  */
 export function notificationText(item: AppNotification, role: Role): NotificationText {
-  const professor = nameOf(item.professor);
+  const promoterTutor = nameOf(item.promoterTutor);
+  const hostTutor = nameOf(item.hostTutor);
   const administrator = nameOf(item.administrator);
   // Who acted may be missing: the news is still true without the name.
   const actor = nameOf(item.actor) || 'Un amministratore';
   const offer =
-    item.offerTitle && item.companyName ? `${item.offerTitle} (${item.companyName})` : '';
+    item.offerTitle && item.hostOrganizationName
+      ? `${item.offerTitle} (${item.hostOrganizationName})`
+      : '';
   const users = role === 'ADMIN' ? { label: 'Vai agli utenti', commands: ['/utenti'] } : undefined;
   switch (item.type) {
     case 'HOURS_REACHED':
@@ -49,45 +55,70 @@ export function notificationText(item: AppNotification, role: Role): Notificatio
       return {
         text:
           'Un amministratore ha reimpostato la tua password. Se non l’hai chiesto, contatta ' +
-          'l’ateneo.',
+          'un amministratore.',
       };
-    case 'PROFESSOR_CHANGED':
-      if (professor) {
-        return { text: `Il tuo nuovo professore è ${professor}.` };
+    case 'PROMOTER_TUTOR_CHANGED':
+      if (promoterTutor) {
+        return { text: ended(`Il tuo nuovo tutor promotore è ${promoterTutor}`) };
       }
       break;
-    case 'STUDENTS_ASSIGNED':
-      if (professor) {
+    case 'TRAINEES_ASSIGNED':
+      if (promoterTutor) {
         return {
-          text: `Ti sono stati assegnati gli studenti di ${professor}.`,
-          link: { label: 'Vedi gli studenti', commands: ['/studenti'] },
+          text: ended(`Ti sono stati assegnati i tirocinanti di ${promoterTutor}`),
+          link: { label: 'Vedi i tirocinanti', commands: ['/tirocinanti'] },
         };
       }
       break;
-    case 'PROFESSOR_DEACTIVATED':
-      if (professor) {
-        return { text: `${professor} è stato disattivato.`, link: users };
+    case 'PROMOTER_TUTOR_DEACTIVATED':
+      if (promoterTutor) {
+        return { text: `${promoterTutor} è stato disattivato.`, link: users };
       }
       break;
     case 'ACCOUNT_DEACTIVATED':
       return { text: 'Il tuo account era stato disattivato.' };
-    case 'DELEGATE_REPLACED':
-      if (item.companyName) {
-        return { text: `${item.companyName} ha un nuovo delegato.` };
+    case 'HOST_TUTOR_CHANGED':
+      if (item.hostOrganizationName) {
+        return {
+          text: hostTutor
+            ? ended(`Il nuovo tutor ospitante di ${item.hostOrganizationName} è ${hostTutor}`)
+            : `${item.hostOrganizationName} ha un nuovo tutor ospitante.`,
+        };
+      }
+      break;
+    case 'OFFERS_ASSIGNED':
+      if (item.hostOrganizationName) {
+        return {
+          text: ended(`Ti sono state assegnate nuove offerte di ${item.hostOrganizationName}`),
+          link: { label: 'Vai alle offerte', commands: ['/offerte'] },
+        };
+      }
+      break;
+    case 'HOST_TUTOR_DEACTIVATED':
+      if (hostTutor) {
+        const where = item.hostOrganizationName ? ` di ${item.hostOrganizationName}` : '';
+        return {
+          text: `Il tutor ospitante ${hostTutor}${where} è stato disattivato.`,
+          link: users,
+        };
       }
       break;
     case 'ADMIN_DEACTIVATED':
       return {
-        text: `${actor} ha disattivato ${
-          administrator ? `l’amministratore ${administrator}` : 'un amministratore'
-        }.`,
+        text: ended(
+          `${actor} ha disattivato ${
+            administrator ? `l’amministratore ${administrator}` : 'un amministratore'
+          }`,
+        ),
         link: users,
       };
     case 'ADMIN_PASSWORD_RESET':
       return {
-        text: `${actor} ha generato una nuova password per ${
-          administrator || 'un altro amministratore'
-        }.`,
+        text: ended(
+          `${actor} ha generato una nuova password per ${
+            administrator || 'un altro amministratore'
+          }`,
+        ),
         link: users,
       };
   }

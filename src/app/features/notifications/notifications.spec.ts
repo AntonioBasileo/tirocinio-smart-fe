@@ -10,7 +10,7 @@ const URL = '/api/notifications';
 const SIZE = 20;
 /** The button of any notification, and that of the first of `many`. */
 const READ = /^Segna come letta : \S/;
-const READ_FIRST = 'Segna come letta : Azienda 1 ha un nuovo delegato.';
+const READ_FIRST = 'Segna come letta : Ente 1 ha un nuovo tutor ospitante.';
 
 /** The notifications of the user as the back end keeps them, the latest first. */
 class Inbox {
@@ -69,13 +69,13 @@ const many = (count: number, readAt: string | null = null) =>
   Array.from({ length: count }, (_, index) =>
     notification({
       id: `n-${index + 1}`,
-      type: 'DELEGATE_REPLACED',
-      companyName: `Azienda ${index + 1}`,
+      type: 'HOST_TUTOR_CHANGED',
+      hostOrganizationName: `Ente ${index + 1}`,
       readAt,
     }),
   );
 
-async function open(items: AppNotification[], role: Role = 'STUDENT') {
+async function open(items: AppNotification[], role: Role = 'TRAINEE') {
   const page = await TestPage.open('/notifiche', role);
   const inbox = new Inbox(items);
   await inbox.answer(page);
@@ -83,8 +83,8 @@ async function open(items: AppNotification[], role: Role = 'STUDENT') {
 }
 
 const rows = (page: TestPage) => [...page.root.querySelectorAll<HTMLElement>('main li')];
-const companies = (page: TestPage) =>
-  rows(page).map((row) => /Azienda \d+/.exec(row.textContent!)?.[0]);
+const organizations = (page: TestPage) =>
+  rows(page).map((row) => /Ente \d+/.exec(row.textContent!)?.[0]);
 const badge = (page: TestPage) =>
   /(\d+)\s+da leggere/.exec(page.root.querySelector('nav a[href="/notifiche"]')!.textContent!)?.[1];
 
@@ -96,24 +96,24 @@ function expectUnread(page: TestPage, count: number) {
 }
 
 describe('page of the notifications', () => {
-  const professor = { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' };
+  const promoterTutor = { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' };
   const administrator = { id: 'a-1', firstName: 'Carla', lastName: 'Neri' };
 
   it.each<[Role, AppNotification, string, [string, string] | null]>([
     [
-      'STUDENT',
+      'TRAINEE',
       notification({ internshipId: 'i-1' }),
       'Monte ore raggiunto. Hai registrato tutte le ore previste dal tuo tirocinio.',
       ['Apri il registro', '/tirocini/i-1/registro'],
     ],
     [
-      'PROFESSOR',
-      notification({ type: 'STUDENTS_ASSIGNED', professor }),
-      'Ti sono stati assegnati gli studenti di Anna Bianchi.',
-      ['Vedi gli studenti', '/studenti'],
+      'PROMOTER_TUTOR',
+      notification({ type: 'TRAINEES_ASSIGNED', promoterTutor }),
+      'Ti sono stati assegnati i tirocinanti di Anna Bianchi.',
+      ['Vedi i tirocinanti', '/tirocinanti'],
     ],
     [
-      'COMPANY',
+      'HOST_TUTOR',
       notification({ type: 'PASSWORD_RESET_BY_ADMIN' }),
       'Un amministratore ha reimpostato la tua password.',
       null,
@@ -141,7 +141,7 @@ describe('page of the notifications', () => {
   it('keeps the order of the server and tells the ones read from the others', async () => {
     const [first, second, third] = many(3);
     const { page } = await open([first, { ...second, readAt: '2026-05-02T10:00:00Z' }, third]);
-    expect(companies(page)).toEqual(['Azienda 1', 'Azienda 2', 'Azienda 3']);
+    expect(organizations(page)).toEqual(['Ente 1', 'Ente 2', 'Ente 3']);
     expect(rows(page)[1].textContent).toContain('Letta');
     expect(page.buttons(READ)).toHaveLength(2);
     expect(page.buttons(READ, rows(page)[1])).toHaveLength(0);
@@ -156,7 +156,7 @@ describe('page of the notifications', () => {
         type: 'INTERNSHIP_INTERRUPTED',
         internshipId: 'i-2',
         offerTitle: 'Cloud',
-        companyName: 'Tech Salerno',
+        hostOrganizationName: 'Tech Salerno',
       }),
       ...many(2).map((item, index) => ({ ...item, id: `n-${index + 3}` })),
     ]);
@@ -171,7 +171,7 @@ describe('page of the notifications', () => {
         type: 'INTERNSHIP_INTERRUPTED',
         internshipId: 'i-1',
         offerTitle: 'Sviluppo web',
-        companyName: 'Tech Salerno',
+        hostOrganizationName: 'Tech Salerno',
       }),
     ]);
     const link = rows(page)[0].querySelector('a')!;
@@ -180,9 +180,9 @@ describe('page of the notifications', () => {
     await page.reply(
       'GET',
       '/api/internships',
-      pageOf([internship({ status: 'INTERRUPTED', interruptionReason: 'Azienda chiusa' })]),
+      pageOf([internship({ status: 'INTERRUPTED', interruptionReason: 'Ente chiusa' })]),
     );
-    await page.see('Azienda chiusa');
+    await page.see('Ente chiusa');
   });
 
   it('says that there are none', async () => {
@@ -193,19 +193,19 @@ describe('page of the notifications', () => {
   });
 
   it.each([
-    ['unread', 'false', ['Azienda 1']],
-    ['read', 'true', ['Azienda 2']],
+    ['unread', 'false', ['Ente 1']],
+    ['read', 'true', ['Ente 2']],
   ])('can show only the ones %s', async (value, read, shown) => {
     const [first, second] = many(2);
     const { page, inbox } = await open([first, { ...second, readAt: '2026-05-02T10:00:00Z' }]);
     await page.fill('Quali notifiche', value);
     await inbox.answer(page);
     expect(inbox.log.at(-1)).toBe(`GET ?read=${read}&page=0&size=${SIZE}`);
-    expect(companies(page)).toEqual(shown);
+    expect(organizations(page)).toEqual(shown);
     await page.fill('Quali notifiche', 'all');
     await inbox.answer(page);
     expect(inbox.log.at(-1)).toBe(`GET ?page=0&size=${SIZE}`);
-    expect(companies(page)).toHaveLength(2);
+    expect(organizations(page)).toHaveLength(2);
   });
 
   it('is divided in pages, and a filter starts from the first', async () => {
@@ -214,11 +214,11 @@ describe('page of the notifications', () => {
     expect(page.text).toContain('Pagina 1 di 3');
     await page.click('Successivi');
     await inbox.answer(page);
-    expect(companies(page)[0]).toBe('Azienda 21');
+    expect(organizations(page)[0]).toBe('Ente 21');
     await page.fill('Quali notifiche', 'unread');
     await inbox.answer(page);
     expect(page.text).toContain('Pagina 1 di 3');
-    expect(companies(page)[0]).toBe('Azienda 1');
+    expect(organizations(page)[0]).toBe('Ente 1');
   });
 
   describe('marking as read', () => {
@@ -243,13 +243,13 @@ describe('page of the notifications', () => {
       await TestBed.inject(Router).navigateByUrl('/offerte');
       await page.settle();
       const notice = page.root.querySelector('[role=status] a[href="/notifiche"]')!.parentElement!;
-      expect(notice.textContent).toContain('Azienda 2 ha un nuovo delegato.');
+      expect(notice.textContent).toContain('Ente 2 ha un nuovo tutor ospitante.');
       expect(notice.textContent).toContain('(1 da leggere)');
     });
 
     it.each([
-      ['in the middle', 1, 'Azienda 3', 1],
-      ['at the end', 2, 'Azienda 2', 1],
+      ['in the middle', 1, 'Ente 3', 1],
+      ['at the end', 2, 'Ente 2', 1],
     ])(
       'one %s of those to be read takes it away, and the focus goes to the one in its place',
       async (_, index, focused, position) => {
@@ -282,7 +282,7 @@ describe('page of the notifications', () => {
       await inbox.answer(page);
       await page.click('Successivi');
       await inbox.answer(page);
-      expect(companies(page)).toEqual(['Azienda 21']);
+      expect(organizations(page)).toEqual(['Ente 21']);
       await page.click(READ);
       await inbox.answer(page);
       expect(inbox.log.at(-1)).toBe(`GET ?read=false&page=0&size=${SIZE}`);
@@ -344,7 +344,7 @@ describe('page of the notifications', () => {
 
   describe('when how many are to be read is not known', () => {
     async function openUncounted(items: AppNotification[]) {
-      const page = await TestPage.open('/notifiche', 'STUDENT');
+      const page = await TestPage.open('/notifiche', 'TRAINEE');
       const inbox = new Inbox(items);
       inbox.countFails = 503;
       await inbox.answer(page);
@@ -353,7 +353,7 @@ describe('page of the notifications', () => {
 
     it('does not say that there are none, but lets all of them be read', async () => {
       const { page, inbox } = await openUncounted(many(2));
-      expect(companies(page)).toHaveLength(2);
+      expect(organizations(page)).toHaveLength(2);
       expect(page.text).not.toContain('Da leggere:');
       expect(badge(page)).toBeUndefined();
       await page.click('Segna tutte come lette');
@@ -386,11 +386,11 @@ describe('page of the notifications', () => {
   it('shows a new one that has arrived meanwhile', async () => {
     const { page, inbox } = await open(many(1));
     inbox.items.unshift(
-      notification({ id: 'n-new', type: 'DELEGATE_REPLACED', companyName: 'Azienda 99' }),
+      notification({ id: 'n-new', type: 'HOST_TUTOR_CHANGED', hostOrganizationName: 'Ente 99' }),
     );
     TestBed.inject(Notifications).refresh();
     await inbox.answer(page);
-    expect(companies(page)).toEqual(['Azienda 99', 'Azienda 1']);
+    expect(organizations(page)).toEqual(['Ente 99', 'Ente 1']);
     expectUnread(page, 2);
   });
 
@@ -403,7 +403,7 @@ describe('page of the notifications', () => {
   });
 
   it('explains that it cannot be read, and tries again', async () => {
-    const page = await TestPage.open('/notifiche', 'STUDENT');
+    const page = await TestPage.open('/notifiche', 'TRAINEE');
     const inbox = new Inbox(many(1));
     inbox.listFails = 503;
     await inbox.answer(page);
@@ -413,7 +413,7 @@ describe('page of the notifications', () => {
     inbox.listFails = 0;
     await page.click('Riprova');
     await inbox.answer(page);
-    expect(companies(page)).toEqual(['Azienda 1']);
+    expect(organizations(page)).toEqual(['Ente 1']);
     expect(page.alerts()).toEqual([]);
   });
 

@@ -3,12 +3,12 @@ import { stubWidth, TestPage } from '../testing/page';
 /** The choice of a role, which only the demo adds to the login page. */
 describe('login of the demo', () => {
   const GROUP = 'Modalità dimostrativa: entra come';
-  const ROLES = ['Studente', 'Professore', 'Azienda', 'Admin'];
+  const ROLES = ['Tirocinante', 'Tutor promotore', 'Tutor ospitante', 'Admin'];
   const EMAILS = [
-    'demo-studente-1@studenti.unisa.it',
-    'a.bianchi@unisa.example',
-    'hr@techsalerno.example',
-    'admin@unisa.example',
+    'demo-tirocinante-1@example.com',
+    'a.bianchi@ente.example',
+    'p.esposito@techsalerno.example',
+    'admin@ente.example',
   ];
 
   beforeEach(() => sessionStorage.clear());
@@ -78,7 +78,7 @@ describe('login of the demo', () => {
         expect(page.url).toBe('/accedi');
       }
       await page.click('Accedi');
-      await page.arrive('/aziende');
+      await page.arrive('/soggetti-ospitanti');
     });
 
     it('follows the email written by hand', async () => {
@@ -141,7 +141,7 @@ describe('login of the demo', () => {
     const { page } = await open(false);
     await page.click('Primo accesso');
     await page.see('Scegli la tua password');
-    expect(page.field('Email').value).toBe('demo-studente-4@studenti.unisa.it');
+    expect(page.field('Email').value).toBe('demo-tirocinante-4@example.com');
     expect(page.field('Password provvisoria').value).not.toBe('');
     expect(page.field('Nuova password').value).toBe('');
     expect(page.field('Ripeti la nuova password').value).toBe('');

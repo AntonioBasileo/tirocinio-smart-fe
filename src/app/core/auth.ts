@@ -57,7 +57,7 @@ export const homeRedirect: CanActivateFn = () => {
 };
 
 /** Endpoints that take no access token. */
-const PUBLIC = /^\/api\/(oauth\/|auth\/(login|first-password))/;
+const PUBLIC = /^\/api\/(oauth\/|auth\/(login|first-password)|app-config$)/;
 
 const withToken = (request: HttpRequest<unknown>, token: string | null) =>
   token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request;

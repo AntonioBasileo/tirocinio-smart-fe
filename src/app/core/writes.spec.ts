@@ -9,7 +9,7 @@ import {
   offer,
   pageOf,
   register,
-  student,
+  trainee,
   TEMPORARY,
   withTemporary,
 } from '../../testing/fixtures';
@@ -30,12 +30,11 @@ const NO_ANSWER = `${SILENT} ${MAYBE}${CHECK}`;
 /** A temporary password shown to nobody. */
 const LOST = {
   user: 'se l’utente è nell’elenco, la password provvisoria è persa: generane una nuova da Utenti.',
-  company:
-    'se l’azienda è nell’elenco, la password provvisoria è persa: genera una nuova password per ' +
-    'il delegato da Utenti.',
-  delegate:
-    'se il delegato risulta sostituito, la password provvisoria è persa: genera una nuova ' +
-    'password da Utenti.',
+  hostOrganization:
+    'se il soggetto ospitante è nell’elenco, la password provvisoria è persa: genera una nuova ' +
+    'password per il tutor da Utenti.',
+  tutor:
+    'se il tutor è nell’elenco, la password provvisoria è persa: generane una nuova da Utenti.',
   again: 'controlla l’elenco prima di generarne un’altra, perché vale solo l’ultima.',
   reactivated:
     'se l’utente risulta riattivato, la password provvisoria è persa: generane una nuova.',
@@ -44,13 +43,13 @@ const TOKENS = { access_token: 'access-2', refresh_token: 'refresh-2', expires_i
 const REGISTER = '/api/internships/i-1/register';
 const HOURS = '/api/settings/internship-hours';
 
-const anna = managed('PROFESSOR', { id: 'p-1', email: 'anna@example.test' });
-const mario = managed('STUDENT', {
+const anna = managed('PROMOTER_TUTOR', { id: 'p-1', email: 'anna@example.test' });
+const mario = managed('TRAINEE', {
   id: 's-1',
-  email: 'demo-studente-1@studenti.unisa.it',
-  studentNumber: '0512100001',
+  email: 'demo-tirocinante-1@example.com',
+  traineeCode: '0512100001',
 });
-const company = {
+const organization = {
   id: 'c-1',
   name: 'Tech Salerno',
   vatNumber: '01234567890',
@@ -58,21 +57,20 @@ const company = {
   website: null,
   description: null,
   agreementStatus: 'ACTIVE',
-  delegate: managed('COMPANY'),
 };
 const password = { temporaryPassword: TEMPORARY, expiresAt: EXPIRES_AT };
 
 type Reading = [path: string, body: unknown];
 
 const usersRead: Reading[] = [['/api/users', pageOf([anna, mario])]];
-const companiesRead: Reading[] = [['/api/companies', pageOf([company])]];
+const organizationsRead: Reading[] = [['/api/host-organizations', pageOf([organization])]];
 const registerRead: Reading[] = [
   [REGISTER, register([entry()])],
   ['/api/internships/i-1', internship()],
 ];
 const offersRead: Reading[] = [
   ['/api/offers', pageOf([offer()])],
-  [HOURS, { bachelor: 310, master: 460 }],
+  [HOURS, { hours: 310 }],
 ];
 const internshipsRead: Reading[] = [['/api/internships', pageOf([internship()])]];
 
@@ -107,15 +105,19 @@ const day = async (page: TestPage) => {
   await page.fill('Attività svolta', 'Testo da non perdere');
 };
 const onUsers = { url: '/utenti', role: 'ADMIN' as const, read: usersRead };
-const onCompanies = { url: '/aziende', role: 'ADMIN' as const, read: companiesRead };
-const onRegister = { url: '/tirocini/i-1/registro', role: 'STUDENT' as const, read: registerRead };
-const onOffers = { url: '/offerte', role: 'COMPANY' as const, read: offersRead };
+const onOrganizations = {
+  url: '/soggetti-ospitanti',
+  role: 'ADMIN' as const,
+  read: organizationsRead,
+};
+const onRegister = { url: '/tirocini/i-1/registro', role: 'TRAINEE' as const, read: registerRead };
+const onOffers = { url: '/offerte', role: 'HOST_TUTOR' as const, read: offersRead };
 
 const WINDOWS: Sending[] = [
   {
     name: 'the refusal of a day',
     ...onRegister,
-    role: 'COMPANY',
+    role: 'HOST_TUTOR',
     prepare: async (page) => {
       await page.click(/^Respingi la giornata/);
       await page.fill('Motivazione', 'Orario errato');
@@ -128,8 +130,8 @@ const WINDOWS: Sending[] = [
   {
     name: 'the refusal of a request',
     url: '/tirocini',
-    role: 'PROFESSOR',
-    read: [['/api/internships', pageOf([internship({ status: 'PENDING_PROFESSOR' })])]],
+    role: 'PROMOTER_TUTOR',
+    read: [['/api/internships', pageOf([internship({ status: 'PENDING_PROMOTER' })])]],
     prepare: async (page) => {
       await page.click(/^Rifiuta/);
       await page.fill('Motivazione', 'Non adatta');
@@ -144,8 +146,8 @@ const WINDOWS: Sending[] = [
     ...onUsers,
     prepare: async (page) => {
       await page.click('Nuovo utente');
-      await page.reply('GET', '/api/professors', []);
-      await page.pick('Ruolo', 'Professore');
+      await page.reply('GET', '/api/promoter-tutors', []);
+      await page.pick('Ruolo', 'Tutor promotore');
       await person(page);
     },
     advice: LOST.user,
@@ -159,16 +161,16 @@ const WINDOWS: Sending[] = [
     ...onUsers,
     prepare: async (page) => {
       await page.click('Disattiva anna@example.test');
-      await page.reply('GET', '/api/professors', [
+      await page.reply('GET', '/api/promoter-tutors', [
         { id: 'p-2', firstName: 'Ugo', lastName: 'Verdi' },
       ]);
       await page.settle();
-      await page.fill('Professore sostituto', 'p-2');
+      await page.fill('Tutor promotore sostituto', 'p-2');
     },
     submit: 'Conferma disattivazione',
     request: ['POST', '/api/users/p-1/deactivate'],
     answer: anna,
-    written: ['Professore sostituto', 'p-2'],
+    written: ['Tutor promotore sostituto', 'p-2'],
   },
   {
     name: 'an erasure',
@@ -183,43 +185,44 @@ const WINDOWS: Sending[] = [
     written: [`Per confermare, scrivi l’email ${mario.email}`, mario.email],
   },
   {
-    name: 'a student number',
+    name: 'the code of a trainee',
     ...onUsers,
     prepare: async (page) => {
-      await page.click(/^Matricola di/);
-      await page.fill('Matricola', '0512100002');
+      await page.click(/^Codice identificativo di/);
+      await page.fill('Codice (facoltativo)', '0512100002');
     },
     submit: 'Salva',
-    request: ['PUT', '/api/users/s-1/student-number'],
+    request: ['PUT', '/api/users/s-1/trainee-code'],
     answer: mario,
-    written: ['Matricola', '0512100002'],
+    written: ['Codice (facoltativo)', '0512100002'],
   },
   {
-    name: 'a new company',
-    ...onCompanies,
+    name: 'a new host organization',
+    ...onOrganizations,
     prepare: async (page) => {
-      await page.click('Nuova azienda');
+      await page.click('Nuovo soggetto');
       await page.fill('Ragione sociale', 'Cloud Campania');
       await page.fill('Partita IVA', '01234567891');
       await person(page);
     },
-    advice: LOST.company,
-    submit: 'Crea azienda',
-    request: ['POST', '/api/companies'],
-    answer: { company, ...password },
+    advice: LOST.hostOrganization,
+    submit: 'Crea soggetto ospitante',
+    request: ['POST', '/api/host-organizations'],
+    answer: { hostOrganization: organization, ...password },
     written: ['Ragione sociale', 'Cloud Campania'],
   },
   {
-    name: 'a new delegate',
-    ...onCompanies,
+    name: 'a tutor added to an organization',
+    ...onOrganizations,
     prepare: async (page) => {
-      await page.click(/^Sostituisci delegato/);
+      await page.click('Tutor di Tech Salerno');
+      await page.reply('GET', '/api/host-organizations/c-1/tutors', []);
       await person(page);
     },
-    advice: LOST.delegate,
-    submit: 'Conferma sostituzione',
-    request: ['PUT', '/api/companies/c-1/delegate'],
-    answer: { company, ...password },
+    advice: LOST.tutor,
+    submit: 'Aggiungi tutor',
+    request: ['POST', '/api/host-organizations/c-1/tutors'],
+    answer: { user: withTemporary(managed('HOST_TUTOR')), ...password },
     written: ['Email', 'sara@example.test'],
   },
   {
@@ -308,20 +311,20 @@ const WINDOWS: Sending[] = [
     role: 'ADMIN',
     prepare: async (page) => {
       await page.click('Monte ore predefinito');
-      await page.fill('Triennale (ore)', '320');
+      await page.fill('Ore', '320');
     },
     submit: 'Salva',
     request: ['PUT', HOURS],
-    answer: { bachelor: 320, master: 460 },
-    written: ['Triennale (ore)', '320'],
+    answer: { hours: 320 },
+    written: ['Ore', '320'],
   },
   {
     name: 'a proposal',
     ...onOffers,
-    role: 'PROFESSOR',
+    role: 'PROMOTER_TUTOR',
     prepare: async (page) => {
-      await page.click(/^Proponi a uno studente/);
-      await page.reply('GET', '/api/students', pageOf([student()]));
+      await page.click(/^Proponi a un tirocinante/);
+      await page.reply('GET', '/api/trainees', pageOf([trainee()]));
       await page.settle();
       await page.fill('Messaggio (facoltativo)', 'Fa per te');
     },
@@ -334,7 +337,7 @@ const WINDOWS: Sending[] = [
   {
     name: 'a request',
     ...onOffers,
-    role: 'STUDENT',
+    role: 'TRAINEE',
     prepare: (page) => page.click('Scegli Sviluppo web, Tech Salerno'),
     submit: 'Invia richiesta',
     request: ['POST', '/api/internships'],
@@ -382,7 +385,7 @@ async function send(sending: Sending) {
 
 /** Whether each way out next to the title and to the action is disabled. */
 const waysOut = (page: TestPage) =>
-  ['Chiudi', 'Annulla'].map((name) => page.button(name, page.dialog!).disabled);
+  page.buttons(/^(Chiudi|Annulla)$/, page.dialog!).map(({ disabled }) => disabled);
 
 /** Whether the browser asks before the page is reloaded or closed. */
 const asksToLeave = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -484,7 +487,12 @@ describe.each(WINDOWS)('window that sends $name', (sending) => {
     expectUsable(page, sending);
     expect(page.pendingRequests()).toEqual([]);
 
-    await page.click('Annulla', page.dialog!);
+    // The one at the foot of the window.
+    page
+      .buttons(/^(Annulla|Chiudi)$/, page.dialog!)
+      .at(-1)!
+      .click();
+    await page.settle();
     expect(page.dialog).toBeNull();
     expect(page.pendingRequests()).toEqual(expect.arrayContaining(readings(sending)));
   });
@@ -579,7 +587,7 @@ describe('window that waits', () => {
   }
 
   it('is not left with «Back», which leaves the history as it was', async () => {
-    const page = await TestPage.open('/notifiche', 'STUDENT');
+    const page = await TestPage.open('/notifiche', 'TRAINEE');
     const router = TestBed.inject(Router);
     const history = TestBed.inject(Location);
     router.setUpLocationChangeListener();
@@ -837,7 +845,7 @@ const CONFIRMATIONS: Confirming[] = [
   {
     name: 'the approval of the register',
     ...onRegister,
-    role: 'PROFESSOR',
+    role: 'PROMOTER_TUTOR',
     read: [[REGISTER, complete], registerRead[1]],
     prepare: (page) => page.click('Approva il registro'),
     submit: 'Approva',
@@ -853,21 +861,21 @@ const CONFIRMATIONS: Confirming[] = [
   },
   {
     name: 'the end of an agreement',
-    ...onCompanies,
+    ...onOrganizations,
     prepare: async (page) => {
       await page.click(/^Disattiva la convenzione/);
-      await page.reply('GET', '/api/companies/c-1/pending-requests', { count: 0 });
+      await page.reply('GET', '/api/host-organizations/c-1/pending-requests', { count: 0 });
       await page.settle();
     },
     submit: 'Conferma disattivazione',
-    request: ['PUT', '/api/companies/c-1/agreement'],
+    request: ['PUT', '/api/host-organizations/c-1/agreement'],
   },
   {
     name: 'a new agreement, which is not asked for',
-    ...onCompanies,
-    read: [['/api/companies', pageOf([{ ...company, agreementStatus: 'INACTIVE' }])]],
+    ...onOrganizations,
+    read: [['/api/host-organizations', pageOf([{ ...organization, agreementStatus: 'INACTIVE' }])]],
     prepare: (page) => page.click(/^Attiva la convenzione/),
-    request: ['PUT', '/api/companies/c-1/agreement'],
+    request: ['PUT', '/api/host-organizations/c-1/agreement'],
   },
   {
     name: 'a reactivation, which is not asked for',
@@ -916,7 +924,9 @@ describe('a temporary password whose answer never comes', () => {
     expect(page.alerts()).toEqual([`${SILENT} ${MAYBE}${LOST.user}`]);
     page.pendingRequests();
     await page.click('Chiudi', page.dialog!);
-    const sara = withTemporary(managed('PROFESSOR', { id: 'p-9', email: 'sara@example.test' }));
+    const sara = withTemporary(
+      managed('PROMOTER_TUTOR', { id: 'p-9', email: 'sara@example.test' }),
+    );
     await page.reply('GET', '/api/users', pageOf([anna, sara]));
     await page.see('sara@example.test');
     await page.settle();

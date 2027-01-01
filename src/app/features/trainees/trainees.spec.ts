@@ -1,11 +1,11 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { offer, pageOf, student } from '../../../testing/fixtures';
+import { offer, pageOf, trainee } from '../../../testing/fixtures';
 import { configure, TestPage } from '../../../testing/page';
 import { Recommendations } from '../../core/models';
 import { RecommendationsList } from './recommendations-list';
 
-const PROFESSORS = [
+const PROMOTER_TUTORS = [
   { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
   { id: 'p-2', firstName: 'Ugo', lastName: 'Verdi' },
 ];
@@ -30,13 +30,13 @@ const withStatus = (status: Recommendations['status']): Recommendations => ({
 });
 
 describe('profile', () => {
-  it('saves the professor and the skills, without repeated ones', async () => {
-    const page = await TestPage.open('/profilo', 'STUDENT');
-    await page.reply('GET', '/api/me/student-profile', student({ professor: null }));
-    await page.reply('GET', '/api/professors', PROFESSORS);
+  it('saves the promoter tutor and the skills, without repeated ones', async () => {
+    const page = await TestPage.open('/profilo', 'TRAINEE');
+    await page.reply('GET', '/api/me/trainee-profile', trainee({ promoterTutor: null }));
+    await page.reply('GET', '/api/promoter-tutors', PROMOTER_TUTORS);
     await page.see('Verdi Ugo');
-    expect(page.field('Professore con cui fare il tirocinio').value).toBe('');
-    await page.fill('Professore con cui fare il tirocinio', 'p-2');
+    expect(page.field('Il tuo tutor promotore').value).toBe('');
+    await page.fill('Il tuo tutor promotore', 'p-2');
     for (const skill of ['ANGULAR', 'Java', '  ']) {
       await page.fill('Hard skill', skill);
       await page.click('Aggiungi', page.field('Hard skill').parentElement!);
@@ -45,19 +45,19 @@ describe('profile', () => {
     await page.click('Salva');
     const { request } = await page.reply(
       'PUT',
-      '/api/me/student-profile',
-      student({ professor: PROFESSORS[1], hardSkills: ['Java'] }),
+      '/api/me/trainee-profile',
+      trainee({ promoterTutor: PROMOTER_TUTORS[1], hardSkills: ['Java'] }),
     );
-    expect(request.body).toEqual({ professorId: 'p-2', hardSkills: ['Java'], softSkills: [] });
+    expect(request.body).toEqual({ promoterTutorId: 'p-2', hardSkills: ['Java'], softSkills: [] });
     await page.see('Profilo salvato.');
-    expect(page.field('Professore con cui fare il tirocinio').value).toBe('p-2');
+    expect(page.field('Il tuo tutor promotore').value).toBe('p-2');
   });
 
   it('adds a skill with Enter, without saving, up to 30', async () => {
-    const page = await TestPage.open('/profilo', 'STUDENT');
+    const page = await TestPage.open('/profilo', 'TRAINEE');
     const skills = Array.from({ length: 29 }, (_, index) => `Skill ${index}`);
-    await page.reply('GET', '/api/me/student-profile', student({ hardSkills: skills }));
-    await page.reply('GET', '/api/professors', PROFESSORS);
+    await page.reply('GET', '/api/me/trainee-profile', trainee({ hardSkills: skills }));
+    await page.reply('GET', '/api/promoter-tutors', PROMOTER_TUTORS);
     await page.see('Skill 28');
     for (const skill of ['Trentesima', 'Di troppo']) {
       const input = page.field('Hard skill');
@@ -76,9 +76,9 @@ describe('profile', () => {
 
 describe('profile: skills written but not added', () => {
   async function open(hardSkills: string[]) {
-    const page = await TestPage.open('/profilo', 'STUDENT');
-    await page.reply('GET', '/api/me/student-profile', student({ hardSkills }));
-    await page.reply('GET', '/api/professors', PROFESSORS);
+    const page = await TestPage.open('/profilo', 'TRAINEE');
+    await page.reply('GET', '/api/me/trainee-profile', trainee({ hardSkills }));
+    await page.reply('GET', '/api/promoter-tutors', PROMOTER_TUTORS);
     await page.see('Verdi Ugo');
     return page;
   }
@@ -88,9 +88,9 @@ describe('profile: skills written but not added', () => {
     await page.fill('Hard skill', 'angular');
     await page.fill('Soft skill', ' Ascolto ');
     await page.click('Salva');
-    const { request } = await page.request('PUT', '/api/me/student-profile');
+    const { request } = await page.request('PUT', '/api/me/trainee-profile');
     expect(request.body).toEqual({
-      professorId: 'p-1',
+      promoterTutorId: 'p-1',
       hardSkills: ['Angular'],
       softSkills: ['Ascolto'],
     });
@@ -123,16 +123,16 @@ describe('profile: skills written but not added', () => {
   });
 });
 
-describe('profile: professor', () => {
+describe('profile: promoter tutor', () => {
   it('cannot be changed during an internship, and the page says why', async () => {
-    const page = await TestPage.open('/profilo', 'STUDENT');
-    await page.reply('GET', '/api/me/student-profile', student());
-    await page.reply('GET', '/api/professors', PROFESSORS);
+    const page = await TestPage.open('/profilo', 'TRAINEE');
+    await page.reply('GET', '/api/me/trainee-profile', trainee());
+    await page.reply('GET', '/api/promoter-tutors', PROMOTER_TUTORS);
     await page.see('Verdi Ugo');
-    await page.fill('Professore con cui fare il tirocinio', 'p-2');
+    await page.fill('Il tuo tutor promotore', 'p-2');
     await page.click('Salva');
-    await page.fail('PUT', '/api/me/student-profile', 409, 'PROFESSOR_LOCKED');
-    await page.see('Non puoi cambiare professore con un tirocinio in corso o in attesa.');
+    await page.fail('PUT', '/api/me/trainee-profile', 409, 'PROMOTER_TUTOR_LOCKED');
+    await page.see('Non puoi cambiare tutor promotore con un tirocinio in corso o in attesa.');
     expect(page.text).not.toContain('Profilo salvato.');
     expect(page.button('Salva').disabled).toBe(false);
   });
@@ -141,17 +141,17 @@ describe('profile: professor', () => {
 describe('proposals', () => {
   const proposal = {
     id: 'pr-1',
-    student: { id: 's-1', firstName: 'Mario', lastName: 'Rossi' },
-    professor: PROFESSORS[0],
+    trainee: { id: 's-1', firstName: 'Mario', lastName: 'Rossi' },
+    promoterTutor: PROMOTER_TUTORS[0],
     offer: offer(),
     message: 'Fa per te',
     createdAt: '2026-03-01T10:00:00Z',
   };
 
-  it('let the student choose the offer', async () => {
-    const page = await TestPage.open('/proposte', 'STUDENT');
+  it('let the trainee choose the offer', async () => {
+    const page = await TestPage.open('/proposte', 'TRAINEE');
     await page.reply('GET', '/api/proposals', [proposal]);
-    await page.see('Da prof. Bianchi');
+    await page.see('Da Anna Bianchi');
     expect(page.text).toContain('Fa per te');
     await page.click('Scegli Sviluppo web, Tech Salerno');
     await page.click('Invia richiesta');
@@ -159,30 +159,30 @@ describe('proposals', () => {
     expect(request.body).toEqual({ offerId: 'o-1' });
   });
 
-  it('are only listed for the professor', async () => {
-    const page = await TestPage.open('/proposte', 'PROFESSOR');
+  it('are only listed for the promoter tutor', async () => {
+    const page = await TestPage.open('/proposte', 'PROMOTER_TUTOR');
     await page.reply('GET', '/api/proposals', [proposal]);
     await page.see('Per Mario Rossi');
     expect(page.buttons(/^Scegli/)).toHaveLength(0);
   });
 });
 
-describe('students of the professor', () => {
+describe('trainees of the promoter tutor', () => {
   it('are shown with their skills and the suggestions of the AI', async () => {
-    const page = await TestPage.open('/studenti', 'PROFESSOR');
-    await page.reply('GET', '/api/students', pageOf([student()]));
-    await page.see('demo-studente-1@studenti.unisa.it · 0512100001 · Triennale');
+    const page = await TestPage.open('/tirocinanti', 'PROMOTER_TUTOR');
+    await page.reply('GET', '/api/trainees', pageOf([trainee()]));
+    await page.see('demo-tirocinante-1@example.com · codice 0512100001');
     await page.click('Offerte suggerite dall’IA per Mario Rossi');
-    await page.reply('GET', '/api/students/s-1/recommendations', ready());
+    await page.reply('GET', '/api/trainees/s-1/recommendations', ready());
     await page.see('Affinità 87%');
-    // The professor does not choose for the student.
+    // The promoter tutor does not choose for the trainee.
     expect(page.buttons(/^Scegli/)).toHaveLength(0);
   });
 });
 
 describe('suggestions of the AI', () => {
-  it('show why an offer fits, and let the student choose it', async () => {
-    const page = await TestPage.open('/per-te', 'STUDENT');
+  it('show why an offer fits, and let the trainee choose it', async () => {
+    const page = await TestPage.open('/per-te', 'TRAINEE');
     await page.reply('GET', '/api/me/recommendations', ready());
     await page.see('Affinità 87%');
     expect(page.text).toContain('Conosci già Angular.');
@@ -193,14 +193,14 @@ describe('suggestions of the AI', () => {
   });
 
   it('invite to fill in the skills when there are none', async () => {
-    const page = await TestPage.open('/per-te', 'STUDENT');
+    const page = await TestPage.open('/per-te', 'TRAINEE');
     await page.reply('GET', '/api/me/recommendations', withStatus('READY'));
     await page.see('servono le competenze nel profilo');
     expect(page.root.querySelector('app-recommendations a[href="/profilo"]')).not.toBeNull();
   });
 
   it('can be asked again when the AI is not available', async () => {
-    const page = await TestPage.open('/per-te', 'STUDENT');
+    const page = await TestPage.open('/per-te', 'TRAINEE');
     await page.reply('GET', '/api/me/recommendations', withStatus('UNAVAILABLE'));
     await page.see('I suggerimenti non sono disponibili in questo momento.');
     await page.click('Riprova');

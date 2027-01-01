@@ -16,6 +16,7 @@ import { FieldError, submission } from '../../shared/forms';
 import { Button } from '../../shared/button';
 import { Icon } from '../../shared/icon';
 import { Logo } from '../../shared/logo';
+import { OrganizationMark } from '../../shared/organization-mark';
 
 /**
  * Who has a temporary password chooses their own. After «Accedi» the email and the temporary password
@@ -24,11 +25,12 @@ import { Logo } from '../../shared/logo';
  */
 @Component({
   selector: 'app-first-password',
-  imports: [Button, FieldError, FormField, FormRoot, Icon, Logo, RouterLink],
+  imports: [Button, FieldError, FormField, FormRoot, Icon, Logo, OrganizationMark, RouterLink],
   template: `
     <main class="auth">
       <div class="card">
         <app-logo [size]="48" />
+        <app-organization />
         <h1 #title tabindex="-1">Scegli la tua password</h1>
         <p class="muted">
           @if (access) {

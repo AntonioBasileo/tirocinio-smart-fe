@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
+import { feature } from './core/app-config';
 import { allow, homeRedirect } from './core/auth';
+import { PAGES } from './core/permissions';
 import { keepPassword } from './features/admin/keep-password';
 import { keepWaiting } from './core/writes';
 
@@ -43,14 +45,14 @@ export const routes: Routes = [
         path: 'registro',
         canDeactivate: [keepWaiting],
         title: 'Registro presenze',
-        canActivate: [allow('STUDENT')],
+        canActivate: [allow(...PAGES.myRegister)],
         loadComponent: () => import('./features/register/my-register').then((m) => m.MyRegister),
       },
       {
         path: 'tirocini/:id/registro',
         canDeactivate: [keepWaiting],
         title: 'Registro presenze',
-        canActivate: [allow('STUDENT', 'PROFESSOR', 'COMPANY')],
+        canActivate: [allow(...PAGES.register)],
         loadComponent: () => import('./features/register/register').then((m) => m.RegisterPage),
       },
       {
@@ -63,49 +65,57 @@ export const routes: Routes = [
         path: 'per-te',
         canDeactivate: [keepWaiting],
         title: 'Offerte per te',
-        canActivate: [allow('STUDENT')],
+        canActivate: [allow(...PAGES.forYou), feature('recommendations')],
         loadComponent: () =>
-          import('./features/students/recommendations').then((m) => m.RecommendationsPage),
+          import('./features/trainees/recommendations').then((m) => m.RecommendationsPage),
       },
       {
         path: 'proposte',
         canDeactivate: [keepWaiting],
         title: 'Proposte',
-        canActivate: [allow('STUDENT', 'PROFESSOR')],
-        loadComponent: () => import('./features/students/proposals').then((m) => m.Proposals),
+        canActivate: [allow(...PAGES.proposals), feature('proposals')],
+        loadComponent: () => import('./features/trainees/proposals').then((m) => m.Proposals),
       },
       {
         path: 'profilo',
         canDeactivate: [keepWaiting],
         title: 'Profilo',
-        canActivate: [allow('STUDENT')],
-        loadComponent: () => import('./features/students/profile').then((m) => m.Profile),
+        canActivate: [allow(...PAGES.profile)],
+        loadComponent: () => import('./features/trainees/profile').then((m) => m.Profile),
       },
       {
-        path: 'studenti',
+        path: 'tirocinanti',
         canDeactivate: [keepWaiting],
-        title: 'Studenti',
-        canActivate: [allow('PROFESSOR')],
-        loadComponent: () => import('./features/students/students').then((m) => m.Students),
+        title: 'Tirocinanti',
+        canActivate: [allow(...PAGES.trainees)],
+        loadComponent: () => import('./features/trainees/trainees').then((m) => m.Trainees),
       },
       {
         path: 'feedback',
         canDeactivate: [keepWaiting],
         title: 'Feedback',
-        canActivate: [allow('PROFESSOR', 'COMPANY')],
+        canActivate: [allow(...PAGES.feedback), feature('feedback')],
         loadComponent: () => import('./features/internships/feedback').then((m) => m.FeedbackPage),
       },
       {
-        path: 'aziende',
-        title: 'Aziende',
-        canActivate: [allow('ADMIN')],
+        path: 'soggetti-ospitanti',
+        title: 'Soggetti ospitanti',
+        canActivate: [allow(...PAGES.hostOrganizations)],
         canDeactivate: [keepPassword, keepWaiting],
-        loadComponent: () => import('./features/admin/companies').then((m) => m.Companies),
+        loadComponent: () =>
+          import('./features/admin/host-organizations').then((m) => m.HostOrganizations),
+      },
+      {
+        path: 'impostazioni',
+        title: 'Regole e funzioni',
+        canActivate: [allow(...PAGES.settings)],
+        canDeactivate: [keepWaiting],
+        loadComponent: () => import('./features/admin/app-settings').then((m) => m.AppSettingsPage),
       },
       {
         path: 'utenti',
         title: 'Utenti',
-        canActivate: [allow('ADMIN')],
+        canActivate: [allow(...PAGES.users)],
         canDeactivate: [keepPassword, keepWaiting],
         loadComponent: () => import('./features/admin/users').then((m) => m.Users),
       },

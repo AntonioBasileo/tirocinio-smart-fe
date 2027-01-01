@@ -2,20 +2,19 @@ import { Component, inject, linkedSignal, signal, viewChildren } from '@angular/
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Api } from '../../core/api';
 import { errorMessage } from '../../core/http';
-import { LEVELS } from '../../shared/format';
 import { Skills, State } from '../../shared/ui';
 import { Avatar } from '../../shared/avatar';
 import { Button } from '../../shared/button';
 import { PageHeader } from '../../shared/page-header';
 import { Frozen } from '../../shared/frozen';
 
-/** Skills and professor of the student. */
+/** Skills and promoter tutor of the trainee. */
 @Component({
   selector: 'app-profile',
   imports: [Frozen, Avatar, Button, PageHeader, Skills, State],
   template: `
     <app-page-header heading="Profilo" kicker="Il mio tirocinio">
-      <p subtitle>Competenze e professore: da qui nascono i suggerimenti.</p>
+      <p subtitle>Competenze e tutor promotore.</p>
     </app-page-header>
     <app-state [resource]="profile" (retry)="profile.reload()" />
     @if (profile.hasValue()) {
@@ -26,31 +25,33 @@ import { Frozen } from '../../shared/frozen';
             <div>
               <strong>{{ profile.value().firstName }} {{ profile.value().lastName }}</strong>
               <span class="muted">
-                {{ profile.value().email }} · matricola {{ profile.value().studentNumber }} ·
-                {{ levels[profile.value().degreeLevel] }}
+                {{ profile.value().email }}
+                @if (profile.value().traineeCode) {
+                  · codice {{ profile.value().traineeCode }}
+                }
               </span>
             </div>
           </div>
           <div class="field">
-            <label for="professor">Professore con cui fare il tirocinio</label>
+            <label for="promoterTutor">Il tuo tutor promotore</label>
             <select
-              #professor
-              id="professor"
+              #promoterTutor
+              id="promoterTutor"
               class="input"
-              aria-describedby="professor-hint"
-              (change)="professorId.set(professor.value)"
+              aria-describedby="promoterTutor-hint"
+              (change)="promoterTutorId.set(promoterTutor.value)"
             >
-              <option value="" [selected]="!professorId()">Non ancora scelto</option>
-              @if (professors.hasValue()) {
-                @for (item of professors.value(); track item.id) {
-                  <option [value]="item.id" [selected]="item.id === professorId()">
+              <option value="" [selected]="!promoterTutorId()">Non ancora scelto</option>
+              @if (promoterTutors.hasValue()) {
+                @for (item of promoterTutors.value(); track item.id) {
+                  <option [value]="item.id" [selected]="item.id === promoterTutorId()">
                     {{ item.lastName }} {{ item.firstName }}
                   </option>
                 }
               }
             </select>
-            <p id="professor-hint" class="hint">
-              Approva la tua richiesta di tirocinio e può inviarti proposte.
+            <p id="promoterTutor-hint" class="hint">
+              Attiva il tirocinio dopo il sì del tutor ospitante e può inviarti proposte.
             </p>
           </div>
           <app-skills label="Hard skill" inputId="hard" [(skills)]="hardSkills" />
@@ -89,13 +90,12 @@ import { Frozen } from '../../shared/frozen';
 })
 export class Profile {
   private readonly api = inject(Api);
-  protected readonly levels = LEVELS;
 
   protected readonly profile = rxResource({ stream: () => this.api.myProfile() });
-  protected readonly professors = rxResource({ stream: () => this.api.professors() });
+  protected readonly promoterTutors = rxResource({ stream: () => this.api.promoterTutors() });
 
   private readonly loaded = () => (this.profile.hasValue() ? this.profile.value() : null);
-  protected readonly professorId = linkedSignal(() => this.loaded()?.professor?.id ?? '');
+  protected readonly promoterTutorId = linkedSignal(() => this.loaded()?.promoterTutor?.id ?? '');
   protected readonly hardSkills = linkedSignal(() => this.loaded()?.hardSkills ?? []);
   protected readonly softSkills = linkedSignal(() => this.loaded()?.softSkills ?? []);
 
@@ -113,7 +113,7 @@ export class Profile {
     this.skillLists().forEach((list) => list.commit());
     this.api
       .saveProfile({
-        professorId: this.professorId() || null,
+        promoterTutorId: this.promoterTutorId() || null,
         hardSkills: this.hardSkills(),
         softSkills: this.softSkills(),
       })

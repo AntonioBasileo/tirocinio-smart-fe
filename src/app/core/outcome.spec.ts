@@ -10,7 +10,7 @@ import {
   offer,
   pageOf,
   register,
-  student,
+  trainee,
   TEMPORARY,
   withTemporary,
 } from '../../testing/fixtures';
@@ -28,7 +28,7 @@ import { Session } from './session';
 const MAYBE = 'potrebbe essere';
 const REGISTER = '/api/internships/i-1/register';
 const TOKEN = '/api/oauth/token';
-const HOURS = { bachelor: 310, master: 460 };
+const HOURS = { hours: 310 };
 
 const freezeTime = () => vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 async function pass(page: TestPage, seconds: number) {
@@ -169,7 +169,7 @@ describe('what would be there twice', () => {
 
   /** A new offer whose sending has failed, before the list is read. */
   async function newOffer() {
-    const page = await openOffers('COMPANY');
+    const page = await openOffers('HOST_TUTOR');
     await page.click('Nuova offerta');
     await page.fill('Titolo', ' Cloud ');
     await page.fill('Descrizione', 'Testo da non perdere');
@@ -362,7 +362,7 @@ describe('what would be there twice', () => {
   });
 
   it('is not the change of an offer, which can be repeated', async () => {
-    const page = await openOffers('COMPANY');
+    const page = await openOffers('HOST_TUTOR');
     await page.click(/^Modifica/);
     await page.click('Salva');
     await page.fail('PUT', '/api/offers/o-1', 503);
@@ -371,22 +371,22 @@ describe('what would be there twice', () => {
     expect(page.pendingRequests()).toEqual([]);
   });
 
-  const proposal = (studentId: string, offerId: string) => ({
+  const proposal = (traineeId: string, offerId: string) => ({
     id: 'pr-1',
-    student: { id: studentId, firstName: 'Mario', lastName: 'Rossi' },
-    professor: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
+    trainee: { id: traineeId, firstName: 'Mario', lastName: 'Rossi' },
+    promoterTutor: { id: 'p-1', firstName: 'Anna', lastName: 'Bianchi' },
     offer: offer({ id: offerId }),
     message: null,
     createdAt: '2026-03-01T10:00:00Z',
   });
 
   async function propose() {
-    const page = await openOffers('PROFESSOR');
-    await page.click(/^Proponi a uno studente/);
+    const page = await openOffers('PROMOTER_TUTOR');
+    await page.click(/^Proponi a un tirocinante/);
     await page.reply(
       'GET',
-      '/api/students',
-      pageOf([student(), student({ id: 's-2', lastName: 'Ferrara' })]),
+      '/api/trainees',
+      pageOf([trainee(), trainee({ id: 's-2', lastName: 'Ferrara' })]),
     );
     await page.settle();
     await page.fill('Messaggio (facoltativo)', 'Fa per te');
@@ -398,7 +398,7 @@ describe('what would be there twice', () => {
 
   it.each([
     ['is there', [proposal('s-1', 'o-1')], 'risulta già inviata'],
-    ['is of another student', [proposal('s-2', 'o-1')], 'per ora non risulta'],
+    ['is of another trainee', [proposal('s-2', 'o-1')], 'per ora non risulta'],
     ['is of another offer', [proposal('s-1', 'o-2')], 'per ora non risulta'],
     ['is not there', [], 'per ora non risulta'],
   ])('a proposal that %s', async (_, items, text) => {
@@ -424,33 +424,33 @@ describe('what would be there twice', () => {
     await page.see('puoi inviarla di nuovo');
   });
 
-  describe('a proposal in doubt, once another student is chosen', () => {
+  describe('a proposal in doubt, once another trainee is chosen', () => {
     const SEND = 'Invia proposta';
 
-    /** The one to the first student is in doubt, the second one is chosen. */
+    /** The one to the first trainee is in doubt, the second one is chosen. */
     async function change() {
       const page = await propose();
       await page.reply('GET', '/api/proposals', [proposal('s-1', 'o-1')]);
       await page.see('risulta già inviata');
-      await page.fill('Studente', 's-2');
+      await page.fill('Tirocinante', 's-2');
       return page;
     }
 
     it('takes away what was told, and does not stop this one', async () => {
       const page = await change();
-      expect(page.text).not.toContain('La proposta a questo studente');
+      expect(page.text).not.toContain('La proposta a questo tirocinante');
       expect(page.alerts()).toEqual([]);
       expect(page.button(SEND).disabled).toBe(false);
       expect(page.field('Messaggio (facoltativo)').value).toBe('Fa per te');
       expect(page.pendingRequests()).toEqual([]);
       await page.click(SEND);
       const { request } = await page.reply('POST', '/api/proposals', proposal('s-2', 'o-1'));
-      expect(request.body).toMatchObject({ studentId: 's-2' });
+      expect(request.body).toMatchObject({ traineeId: 's-2' });
     });
 
     it('is looked for again on the way back, before it can be sent', async () => {
       const page = await change();
-      await page.fill('Studente', 's-1');
+      await page.fill('Tirocinante', 's-1');
       expect(page.button(SEND).disabled).toBe(true);
       await page.reply('GET', '/api/proposals', []);
       await page.see('puoi inviarla di nuovo');
@@ -470,7 +470,7 @@ describe('what would be there twice', () => {
         ['s-2', 'per ora non risulta'],
         ['s-1', 'risulta già inviata'],
       ]) {
-        await page.fill('Studente', id);
+        await page.fill('Tirocinante', id);
         expect(page.button(SEND).disabled).toBe(true);
         expect(page.text).toContain('Controllo l’elenco…');
         await page.reply('GET', '/api/proposals', sent);
@@ -479,12 +479,12 @@ describe('what would be there twice', () => {
       }
     });
 
-    it('is not told of the answer to a check left halfway for another student', async () => {
+    it('is not told of the answer to a check left halfway for another trainee', async () => {
       const page = await change();
       await page.click(SEND);
       await page.fail('POST', '/api/proposals', 503);
       const left = await page.request('GET', '/api/proposals');
-      await page.fill('Studente', 's-1');
+      await page.fill('Tirocinante', 's-1');
       expect(left.cancelled).toBe(true);
       expect(page.button(SEND).disabled).toBe(true);
       await page.reply('GET', '/api/proposals', [proposal('s-1', 'o-1')]);
@@ -499,7 +499,7 @@ describe('what would be there twice', () => {
       expect(page.alerts()).toHaveLength(1);
       expect(page.alerts()[0]).not.toContain(MAYBE);
       expect(page.button(SEND).disabled).toBe(false);
-      await page.fill('Studente', 's-1');
+      await page.fill('Tirocinante', 's-1');
       expect(page.alerts()).toEqual([]);
       expect(page.button(SEND).disabled).toBe(true);
       await page.reply('GET', '/api/proposals', [proposal('s-1', 'o-1')]);
@@ -517,7 +517,7 @@ describe('what would be there twice', () => {
     };
 
     async function write() {
-      const page = await TestPage.open('/feedback', 'COMPANY');
+      const page = await TestPage.open('/feedback', 'HOST_TUTOR');
       await page.reply('GET', '/api/internships', pageOf([internship()]));
       await page.reply('GET', FEEDBACK, []);
       await page.settle();
@@ -579,12 +579,12 @@ describe('what would be there twice', () => {
 });
 
 describe('fields of what is being sent', () => {
-  const PROFILE = '/api/me/student-profile';
+  const PROFILE = '/api/me/trainee-profile';
 
   async function saveProfile() {
-    const page = await TestPage.open('/profilo', 'STUDENT');
-    await page.reply('GET', PROFILE, student());
-    await page.reply('GET', '/api/professors', []);
+    const page = await TestPage.open('/profilo', 'TRAINEE');
+    await page.reply('GET', PROFILE, trainee());
+    await page.reply('GET', '/api/promoter-tutors', []);
     await page.settle();
     page.button('Salva').focus();
     await page.click('Salva');
@@ -596,11 +596,11 @@ describe('fields of what is being sent', () => {
     const fields = () => [
       page.field('Hard skill'),
       page.field('Soft skill'),
-      page.field('Professore con cui fare il tirocinio'),
+      page.field('Il tuo tutor promotore'),
       page.button('Rimuovi Angular'),
     ];
     expect(fields().map(frozen)).toEqual([true, true, true, true]);
-    await page.reply('PUT', PROFILE, student());
+    await page.reply('PUT', PROFILE, trainee());
     await page.see('Profilo salvato.');
     expect(fields().map(frozen)).toEqual([false, false, false, false]);
   });
@@ -615,18 +615,18 @@ describe('fields of what is being sent', () => {
 
   it('have the focus back in a window where it was, such as after Enter in a field', async () => {
     const page = await TestPage.open('/utenti', 'ADMIN');
-    await page.reply('GET', '/api/users', pageOf([managed('STUDENT', { id: 's-1' })]));
+    await page.reply('GET', '/api/users', pageOf([managed('TRAINEE', { id: 's-1' })]));
     await page.settle();
-    await page.click(/^Matricola di/);
-    await page.fill('Matricola', '0512100002');
-    page.field('Matricola').focus();
+    await page.click(/^Codice identificativo di/);
+    await page.fill('Codice (facoltativo)', '0512100002');
+    page.field('Codice (facoltativo)').focus();
     page.dialog!.querySelector('form')!.requestSubmit();
     await page.settle();
-    expect(frozen(page.field('Matricola'))).toBe(true);
-    await page.fail('PUT', '/api/users/s-1/student-number', 409, 'STUDENT_NUMBER_TAKEN');
+    expect(frozen(page.field('Codice (facoltativo)'))).toBe(true);
+    await page.fail('PUT', '/api/users/s-1/trainee-code', 409, 'TRAINEE_CODE_TAKEN');
     await page.settle();
-    expect(page.alerts()).toEqual(['La matricola è già di un altro studente.']);
-    expect(document.activeElement).toBe(page.field('Matricola'));
+    expect(page.alerts()).toEqual(['Il codice identificativo è già di un altro tirocinante.']);
+    expect(document.activeElement).toBe(page.field('Codice (facoltativo)'));
   });
 });
 
@@ -641,7 +641,7 @@ describe('reason of a refusal', () => {
   }
 
   async function openRegister() {
-    const page = await TestPage.open('/tirocini/i-1/registro', 'COMPANY');
+    const page = await TestPage.open('/tirocini/i-1/registro', 'HOST_TUTOR');
     await page.reply('GET', '/api/internships/i-1', internship());
     await answer(page);
     return page;
@@ -705,8 +705,8 @@ describe('reason of a refusal', () => {
     [409, 'INTERNSHIP_STATE_INVALID', 'La richiesta è cambiata nel frattempo.'],
     [404, 'NOT_FOUND', 'Elemento non trovato.'],
   ])('goes with a request that has changed, after %i %s', async (status, code, text) => {
-    const pending = pageOf([internship({ status: 'PENDING_PROFESSOR' })]);
-    const page = await TestPage.open('/tirocini', 'PROFESSOR');
+    const pending = pageOf([internship({ status: 'PENDING_PROMOTER' })]);
+    const page = await TestPage.open('/tirocini', 'PROMOTER_TUTOR');
     await page.reply('GET', '/api/internships', pending);
     await page.settle();
     await page.click(/^Rifiuta/);
@@ -724,7 +724,7 @@ describe('reason of a refusal', () => {
 });
 
 describe('sign-in ended by the server under the page', () => {
-  const anna = managed('PROFESSOR', { id: 'p-1', email: 'anna@example.test' });
+  const anna = managed('PROMOTER_TUTOR', { id: 'p-1', email: 'anna@example.test' });
 
   /** A temporary password is on screen when the server refuses both tokens. */
   async function revoke() {
@@ -791,7 +791,7 @@ describe('first access', () => {
   it('that has no answer is given up, says what to try and can be sent again', async () => {
     freezeTime();
     const page = await TestPage.open('/accedi', null);
-    await page.fill('Email', 'demo-studente-1@studenti.unisa.it');
+    await page.fill('Email', 'demo-tirocinante-1@example.com');
     await page.fill('Password', TEMPORARY);
     await page.click('Accedi');
     await page.fail('POST', '/api/auth/login', 403, 'PASSWORD_CHANGE_REQUIRED');

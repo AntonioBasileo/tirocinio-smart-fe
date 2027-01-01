@@ -10,16 +10,16 @@ import { RequestOffer } from '../offers/request-offer';
 import { Button } from '../../shared/button';
 import { PageHeader } from '../../shared/page-header';
 
-/** The offers proposed by the professor: received by the student, sent by the professor. */
+/** The offers proposed by the promoter tutor: received by the trainee, sent by the promoter tutor. */
 @Component({
   selector: 'app-proposals',
   imports: [Button, DatePipe, OfferCard, PageHeader, RequestOffer, State],
   template: `
     <app-page-header heading="Proposte" kicker="Offerte">
-      @if (isStudent) {
-        <p subtitle>Le offerte che ti ha proposto il professore.</p>
+      @if (isTrainee) {
+        <p subtitle>Le offerte che ti ha proposto il tutor promotore.</p>
       } @else {
-        <p subtitle>Le offerte che hai proposto ai tuoi studenti.</p>
+        <p subtitle>Le offerte che hai proposto ai tuoi tirocinanti.</p>
       }
     </app-page-header>
     <app-state
@@ -35,10 +35,11 @@ import { PageHeader } from '../../shared/page-header';
           <app-offer-card [offer]="proposal.offer">
             <div class="notice">
               <strong>
-                @if (isStudent) {
-                  Da prof. {{ proposal.professor.lastName }}
+                @if (isTrainee) {
+                  Da {{ proposal.promoterTutor.firstName }}
+                  {{ proposal.promoterTutor.lastName }}
                 } @else {
-                  Per {{ proposal.student.firstName }} {{ proposal.student.lastName }}
+                  Per {{ proposal.trainee.firstName }} {{ proposal.trainee.lastName }}
                 }
               </strong>
               · {{ proposal.createdAt | date: 'd MMM y' }}
@@ -46,7 +47,7 @@ import { PageHeader } from '../../shared/page-header';
                 <p>{{ proposal.message }}</p>
               }
             </div>
-            @if (isStudent) {
+            @if (isTrainee) {
               <div class="actions">
                 <button
                   type="button"
@@ -55,7 +56,7 @@ import { PageHeader } from '../../shared/page-header';
                   (click)="choosing.set(proposal.offer)"
                 >
                   Scegli&ngsp;<span class="visually-hidden"
-                    >{{ proposal.offer.title }}, {{ proposal.offer.company.name }}</span
+                    >{{ proposal.offer.title }}, {{ proposal.offer.hostOrganization.name }}</span
                   >
                 </button>
               </div>
@@ -71,7 +72,7 @@ import { PageHeader } from '../../shared/page-header';
 })
 export class Proposals {
   private readonly api = inject(Api);
-  protected readonly isStudent = inject(Session).user()?.role === 'STUDENT';
+  protected readonly isTrainee = inject(Session).user()?.role === 'TRAINEE';
   protected readonly proposals = rxResource({ stream: () => this.api.proposals() });
   protected readonly choosing = signal<Offer | null>(null);
 }

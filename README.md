@@ -1,7 +1,7 @@
 # tirocinio-smart-fe
 
-Front end per la gestione dei tirocini degli studenti dell'Università degli Studi di Salerno. Angular 22,
-componenti standalone, signal forms, CSS semplice.
+Front end di TirocinioSmart, per la gestione dei tirocini di un ente: ogni installazione ha il proprio nome, logo
+e colore, le proprie regole e il proprio back end. Angular 22, componenti standalone, signal forms, CSS semplice.
 
 ## Requisiti
 
@@ -17,10 +17,21 @@ npm run build            # build di produzione in dist/
 npm test                 # test unitari (Vitest)
 ```
 
-Nella demo si sceglie il ruolo (studente, professore, azienda o admin; sul telefono da un menu a tendina): email e
+Nella demo si sceglie il ruolo (tirocinante, tutor promotore, tutor ospitante o admin; sul telefono da un menu a tendina): email e
 password si compilano e si entra premendo «Accedi». «Primo accesso» apre la pagina già compilata con un account
 di prova, la cui password provvisoria è `demo-provvisoria`. I dati stanno in memoria: ricaricando la pagina
 tornano quelli iniziali.
+
+## Ruoli e percorso
+
+- **Tirocinante:** chiede un'offerta e compila il registro delle presenze.
+- **Tutor ospitante:** lavora per un soggetto ospitante; pubblica le offerte, accetta o rifiuta le richieste e
+  approva le giornate.
+- **Tutor promotore:** segue i tirocinanti, attiva il tirocinio dopo il sì del tutor ospitante e può compilare il
+  registro al loro posto.
+- **Admin:** crea gli account e i soggetti ospitanti e sceglie regole e funzioni.
+
+Flusso, permessi e pagine per ruolo sono in `src/app/core/permissions.ts`.
 
 ## Account e password
 
@@ -29,7 +40,52 @@ provvisoria, mostrata una sola volta, che al primo accesso va sostituita con una
 con «Primo accesso», oppure accedendo con quella provvisoria. Chi l'ha dimenticata la chiede di nuovo a un
 amministratore.
 
-L'amministratore cerca un utente per nome, cognome, email o matricola.
+L'amministratore cerca un utente per nome, cognome, email o codice identificativo.
+
+## Regole e funzioni
+
+L'amministratore le sceglie nella pagina «Impostazioni» (`/impostazioni`); valgono per tutta l'installazione e
+niente di ciò che è già stato scritto si cancella.
+
+- Funzioni che si possono spegnere: feedback, proposte di offerte, offerte suggerite dall'IA.
+- Regole: codice identificativo obbligatorio, massimo di ore al giorno, registrazioni di sabato e domenica,
+  giorni a disposizione per inserire una giornata.
+
+Senza impostazioni tutto è acceso e non ci sono limiti. Il front end le legge da `GET /api/app-config`, pubblico;
+le regole le applica il back end.
+
+## Nome, logo e colore dell'ente
+
+L'immagine è unica per tutti: ciò che distingue un'installazione sta in tre file serviti sotto `/branding/`.
+
+| File        | Contenuto                                          | Se manca                        |
+| ----------- | -------------------------------------------------- | ------------------------------- |
+| `ente.json` | `{ "name": "Nome dell'ente", "color": "#0e5a5c" }` | nessun nome, colori di partenza |
+| `logo.png`  | logo, mostrato accanto al nome                     | quello neutro dell'immagine     |
+| `icon.png`  | icona della scheda e del telefono                  | quella dell'applicazione        |
+
+- I valori di partenza sono in `public/branding/`. Con il nome vuoto non si vedono né nome né logo.
+- Il nome ha al massimo 100 caratteri. Il colore si scrive `#rrggbb`; se è chiaro viene scurito quanto serve
+  perché il testo resti leggibile. Errori e avvisi non cambiano colore.
+- Solo PNG; i file dell’ente devono stare in tutto sotto 200 KB.
+
+In Kubernetes i file vanno in una ConfigMap montata come cartella su `/srv/ente/branding`, senza `subPath` (così
+gli aggiornamenti arrivano) e con `optional: true`:
+
+```yaml
+volumeMounts:
+  - name: ente
+    mountPath: /srv/ente/branding
+    readOnly: true
+volumes:
+  - name: ente
+    configMap:
+      name: tirocinio-ente
+      optional: true
+```
+
+In `/srv/ente/branding` va montata solo una ConfigMap: nginx segue i collegamenti simbolici, come richiede la
+ConfigMap stessa, quindi chi controlla un volume di altro tipo potrebbe rendere pubblici file del contenitore.
 
 ## Grafica
 
@@ -42,7 +98,7 @@ L'amministratore cerca un utente per nome, cognome, email o matricola.
 ## Struttura
 
 - `src/styles.css` e `src/theme.css`: caratteri, token grafici e stili comuni
-- `src/app/core`: accesso OAuth2, sessione, permessi, richieste al back end, notifiche
+- `src/app/core`: accesso OAuth2, sessione, permessi, regole e funzioni, ente, richieste al back end, notifiche
 - `src/app/layout`: barra e menu (a scomparsa fino a 900 px di larghezza), avviso delle notifiche e cambio password
 - `src/app/shared`: componenti e funzioni riusabili
 - `src/app/features`: le pagine, caricate solo quando servono
@@ -54,8 +110,8 @@ L'accesso usa OAuth2 (Authorization Code con PKCE, client pubblico `tirocinio-sm
 oppure `localhost`. Per `npm start` il back end deve avere registrato il redirect
 `http://localhost:4200/auth/callback`.
 
-Il server che pubblica il front end usa HTTPS, rinvia ogni rotta a `index.html`, sta sulla stessa origine delle
-API (`/api`) e invia queste intestazioni, da provare sul server scelto:
+Il front end sta sulla stessa origine delle API (`/api`), in HTTPS, e ogni rotta rinvia a `index.html`. Le
+intestazioni delle pagine sono queste: le prime, tranne HSTS che è dell'ingress, le mette il contenitore.
 
 ```
 Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
@@ -72,7 +128,7 @@ in linea (`inlineCritical`), che richiederebbe script in linea.
 Per l'inoltro delle richieste:
 
 - Il server che pubblica il front end e il proxy registrano le richieste senza query string e senza `Referer`: la
-  query di `/api/users` (`q`) contiene nome, email o matricola, e quella di `/auth/callback` il codice di accesso.
+  query di `/api/users` (`q`) contiene nome, email o codice identificativo, e quella di `/auth/callback` il codice di accesso.
 - Il proxy sovrascrive `X-Forwarded-For` con l'indirizzo del client, senza accodarlo a quello ricevuto: il back
   end ci basa i limiti ai tentativi (in 15 minuti 5 per rete e account, condivisi da accesso e primo accesso, e
   50 per rete).
@@ -82,6 +138,55 @@ Per l'inoltro delle richieste:
   `/api/oauth/authorize`, vanno al back end, e le sue risposte di errore (per esempio 404) restano tali.
 - Il proxy verso il back end non riscrive l'header `Origin`: il back end lo usa contro il CSRF e rifiuta con
   403 le richieste `POST`, `PUT`, `PATCH` e `DELETE` di altra origine.
+
+## Contenitore
+
+> **Attenzione:** l'immagine non è ancora stata costruita né provata. Non va pubblicata né installata prima
+> delle prove.
+
+Il `Dockerfile` compila la build di produzione, mai la demo, e la serve con nginx (`nginx.conf`) sulla porta
+8080, senza root. Le immagini di base (`node:26.15.1-trixie-slim` per compilare, `nginx:1.30.9-alpine-slim` per
+servire) sono fissate con il digest nel `Dockerfile`.
+
+```bash
+docker build -t tirocinio-smart-fe .
+docker run --rm --read-only --tmpfs /tmp -p 8088:8080 tirocinio-smart-fe
+```
+
+Il contenitore fa da sé:
+
+- rinvia le rotte a `index.html` conservando la query, e risponde 404 ai file che non ci sono;
+- invia `Content-Security-Policy`, `Referrer-Policy` e `X-Content-Type-Options` come sopra, `no-store` su
+  `index.html`, cache di un anno sui soli file con l'impronta nel nome e `no-cache` sugli altri;
+- scrive i log di accesso senza query string, `Referer` e identificativo del tirocinio; degli errori scrive solo
+  quelli dei processi, perché quelli di una richiesta ne riporterebbero la riga (lo stato è nel log di accesso);
+- risponde 200 a `/healthz`, senza interrogare il back end;
+- scrive solo in `/tmp`, e con `SIGQUIT` termina le richieste in corso.
+
+Non contiene indirizzi del back end e non inoltra `/api` (risponde 404). La `Content-Security-Policy` delle
+pagine la mette solo lui: le risposte del back end hanno la propria. Spetta all'ingress:
+
+- inoltrare al back end solo `/api`, senza riscrivere il percorso, e tutto il resto al front end, sullo stesso
+  host, conservando `Host`;
+- HTTPS, il rinvio da HTTP e `Strict-Transport-Security`;
+- sovrascrivere `X-Forwarded-For` e non riscrivere `Origin`;
+- registrare le richieste senza query string, `Referer` e identificativi nei percorsi;
+- non aggiungere una seconda volta le intestazioni che il contenitore invia già.
+
+Nei manifest servono la porta 8080, le sonde HTTP su `/healthz`, `runAsNonRoot` con l'utente 101,
+`readOnlyRootFilesystem` con un `emptyDir` su `/tmp`, `allowPrivilegeEscalation: false` e
+`capabilities.drop: [ALL]`, e `automountServiceAccountToken: false`, perché il contenitore non usa le API di
+Kubernetes.
+
+Né l’ingress né il back end devono registrare la query o il `Referer`.
+
+Le sonde del back end sono `GET /health/live` e `GET /health/ready`: stanno fuori da `/api`, quindi dall'esterno
+non ci si arriva e le interroga solo la piattaforma, direttamente. Quella del front end è `/healthz`.
+
+`/branding/` viene dalla cartella montata e, file per file, dai valori dell'immagine. `/favicon.ico` e
+`/apple-touch-icon.png`, che i browser chiedono da soli, danno `icon.png`.
+
+Un file nuovo in `public/` va aggiunto anche a `.dockerignore`, altrimenti non entra nell'immagine.
 
 ## Changelog
 

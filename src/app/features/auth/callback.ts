@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { OAuth } from '../../core/oauth';
 import { Button } from '../../shared/button';
 import { Logo } from '../../shared/logo';
+import { OrganizationMark } from '../../shared/organization-mark';
 
 const EMPTY_KEY = 'oauth.empty-callback';
 const EMPTY_PAUSE_MS = 60_000;
@@ -11,11 +12,12 @@ const EMPTY_PAUSE_MS = 60_000;
 /** Where the back end sends back after an authorization request. */
 @Component({
   selector: 'app-callback',
-  imports: [Button, Logo, RouterLink],
+  imports: [Button, Logo, OrganizationMark, RouterLink],
   template: `
     <main class="auth">
       <div class="card">
         <app-logo [size]="48" />
+        <app-organization />
         @if (failed()) {
           <h1>Accesso non riuscito</h1>
           <p role="alert">Non è stato possibile completare l’accesso.</p>

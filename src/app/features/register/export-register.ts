@@ -12,12 +12,12 @@ export async function exportRegister(internship: Internship, register: Register)
   const text = (value: string) => ({ value, type: String });
   const title = (value: string) => ({ value, type: String, fontWeight: 'bold' as const });
   const hours = (minutes: number) => ({ value: minutes / 60, type: Number, format: '0.00' });
-  const { student, offer, company } = internship;
+  const { trainee, offer, hostOrganization } = internship;
 
   const rows = [
-    [title('Studente'), text(`${student.firstName} ${student.lastName}`)],
+    [title('Tirocinante'), text(`${trainee.firstName} ${trainee.lastName}`)],
     [title('Tirocinio'), text(offer.title)],
-    [title('Azienda'), text(company.name)],
+    [title('Soggetto ospitante'), text(hostOrganization.name)],
     [],
     ['Data', 'Ingresso', 'Uscita', 'Attività svolta', 'Ore', 'Stato'].map(title),
     ...register.entries.map((entry) => [
@@ -34,7 +34,7 @@ export async function exportRegister(internship: Internship, register: Register)
     [title('Monte ore'), hours(register.requiredMinutes)],
   ];
 
-  const columns = [14, 10, 10, 60, 8, 14].map((width) => ({ width }));
-  const name = student.lastName.replace(/[^\p{L}\p{N}]+/gu, '-');
+  const columns = [20, 10, 10, 60, 8, 14].map((width) => ({ width }));
+  const name = trainee.lastName.replace(/[^\p{L}\p{N}]+/gu, '-');
   await writeXlsxFile(rows, { columns, sheet: 'Registro' }).toFile(`registro-${name}.xlsx`);
 }

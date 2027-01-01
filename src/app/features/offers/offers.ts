@@ -6,6 +6,7 @@ import { canManageOffers } from '../../core/permissions';
 import { Session } from '../../core/session';
 import { Pager, State } from '../../shared/ui';
 import { OfferCard } from './offer-card';
+import { AppConfig } from '../../core/app-config';
 import { HoursDialog, OfferDialog, ProposeDialog } from './offer-dialogs';
 import { RequestOffer } from './request-offer';
 import { Button } from '../../shared/button';
@@ -40,7 +41,7 @@ const PAGE_SIZE = 12;
     State,
   ],
   template: `
-    <app-page-header heading="Offerte formative" kicker="Aziende convenzionate">
+    <app-page-header heading="Offerte formative" kicker="Soggetti convenzionati">
       @if (role === 'ADMIN') {
         <button
           type="button"
@@ -76,16 +77,10 @@ const PAGE_SIZE = 12;
             class="input"
             type="search"
             maxlength="100"
-            placeholder="Titolo, azienda o competenza"
+            placeholder="Titolo, ente o competenza"
             (input)="search.set(q.value)"
           />
         </div>
-        <label class="visually-hidden" for="level">Corso di laurea</label>
-        <select #level id="level" class="input" (change)="degreeLevel.set(level.value)">
-          <option value="">Tutti i corsi</option>
-          <option value="BACHELOR">Triennale</option>
-          <option value="MASTER">Magistrale</option>
-        </select>
       </div>
     </div>
 
@@ -104,7 +99,7 @@ const PAGE_SIZE = 12;
         @for (offer of offers.value().items; track offer.id) {
           <app-offer-card [offer]="offer">
             <div class="actions">
-              @if (role === 'STUDENT') {
+              @if (role === 'TRAINEE') {
                 <button
                   type="button"
                   appButton="primary"
@@ -112,14 +107,14 @@ const PAGE_SIZE = 12;
                   (click)="choosing.set(offer)"
                 >
                   Scegli&ngsp;<span class="visually-hidden"
-                    >{{ offer.title }}, {{ offer.company.name }}</span
+                    >{{ offer.title }}, {{ offer.hostOrganization.name }}</span
                   >
                 </button>
               }
-              @if (role === 'PROFESSOR') {
+              @if (role === 'PROMOTER_TUTOR' && config.features().proposals) {
                 <button type="button" appButton icon="send" (click)="proposing.set(offer)">
-                  Proponi a uno studente&ngsp;<span class="visually-hidden"
-                    >: {{ offer.title }}, {{ offer.company.name }}</span
+                  Proponi a un tirocinante&ngsp;<span class="visually-hidden"
+                    >: {{ offer.title }}, {{ offer.hostOrganization.name }}</span
                   >
                 </button>
               }
@@ -132,7 +127,7 @@ const PAGE_SIZE = 12;
                   (click)="edit(offer)"
                 >
                   Modifica&ngsp;<span class="visually-hidden"
-                    >{{ offer.title }}, {{ offer.company.name }}</span
+                    >{{ offer.title }}, {{ offer.hostOrganization.name }}</span
                   >
                 </button>
               }
@@ -158,7 +153,7 @@ const PAGE_SIZE = 12;
         (closed)="hours.set(false)"
       />
     }
-    @if (proposing(); as offer) {
+    @if (config.features().proposals && proposing(); as offer) {
       <app-propose-dialog
         [offer]="offer"
         (sent)="afterSave('Proposta inviata.')"
@@ -172,23 +167,21 @@ const PAGE_SIZE = 12;
 })
 export class Offers {
   private readonly api = inject(Api);
+  protected readonly config = inject(AppConfig);
 
   protected readonly role = inject(Session).user()!.role;
   protected readonly canManage = canManageOffers(this.role);
   protected readonly size = PAGE_SIZE;
 
   protected readonly search = signal('');
-  protected readonly degreeLevel = signal('');
   /** Back to the first page when the filters change. */
   protected readonly page = linkedSignal(() => {
     this.search();
-    this.degreeLevel();
     return 0;
   });
   protected readonly offers = rxResource({
     params: () => ({
       q: this.search(),
-      degreeLevel: this.degreeLevel(),
       page: this.page(),
       size: PAGE_SIZE,
     }),

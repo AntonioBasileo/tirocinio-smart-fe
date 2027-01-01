@@ -4,8 +4,8 @@ import { InternshipStatus, Role } from '../../core/models';
 
 const URL = '/api/internships';
 const STATUSES: InternshipStatus[] = [
-  'PENDING_PROFESSOR',
-  'PENDING_COMPANY',
+  'PENDING_HOST',
+  'PENDING_PROMOTER',
   'ACTIVE',
   'REJECTED',
   'CANCELLED',
@@ -18,8 +18,8 @@ const all = STATUSES.map((status) =>
   internship({
     id: `i-${status}`,
     status,
-    offer: { id: 'o-1', title: `[${status}]`, degreeLevel: 'BACHELOR' },
-    rejectedBy: status === 'REJECTED' ? 'COMPANY' : null,
+    offer: { id: 'o-1', title: `[${status}]` },
+    rejectedBy: status === 'REJECTED' ? 'HOST' : null,
     rejectionReason: status === 'REJECTED' ? 'Posti esauriti' : null,
     interruptedAt: status === 'INTERRUPTED' ? '2026-04-10T10:00:00Z' : null,
     interruptionReason: status === 'INTERRUPTED' ? 'Azienda in liquidazione' : null,
@@ -37,21 +37,21 @@ async function open(role: Role, items = all) {
 
 describe('internships: actions of each role', () => {
   const EXPECTED: Record<Role, Partial<Record<InternshipStatus, string[]>>> = {
-    STUDENT: {
-      PENDING_PROFESSOR: ['Annulla richiesta per Sviluppo web'],
-      PENDING_COMPANY: ['Annulla richiesta per Sviluppo web'],
+    TRAINEE: {
+      PENDING_PROMOTER: ['Annulla richiesta per Sviluppo web'],
+      PENDING_HOST: ['Annulla richiesta per Sviluppo web'],
       ACTIVE: ['Registro presenze di Rossi, Sviluppo web'],
       COMPLETED: ['Registro presenze di Rossi, Sviluppo web'],
       INTERRUPTED: ['Registro presenze di Rossi, Sviluppo web'],
     },
-    PROFESSOR: {
-      PENDING_PROFESSOR: ['Approva la richiesta di Rossi', 'Rifiuta la richiesta di Rossi'],
+    PROMOTER_TUTOR: {
+      PENDING_PROMOTER: ['Attiva la richiesta di Rossi', 'Rifiuta la richiesta di Rossi'],
       ACTIVE: ['Registro presenze di Rossi, Sviluppo web'],
       COMPLETED: ['Registro presenze di Rossi, Sviluppo web'],
       INTERRUPTED: ['Registro presenze di Rossi, Sviluppo web'],
     },
-    COMPANY: {
-      PENDING_COMPANY: ['Accetta la richiesta di Rossi', 'Rifiuta la richiesta di Rossi'],
+    HOST_TUTOR: {
+      PENDING_HOST: ['Accetta la richiesta di Rossi', 'Rifiuta la richiesta di Rossi'],
       ACTIVE: ['Registro presenze di Rossi, Sviluppo web'],
       COMPLETED: ['Registro presenze di Rossi, Sviluppo web'],
       INTERRUPTED: ['Registro presenze di Rossi, Sviluppo web'],
@@ -78,28 +78,29 @@ describe('internships: actions of each role', () => {
 describe('internships: requests', () => {
   const pending = (status: InternshipStatus) => [internship({ status })];
 
-  it('the professor approves, then the list is read again', async () => {
-    const { page } = await open('PROFESSOR', pending('PENDING_PROFESSOR'));
-    await page.click(/^Approva/);
+  it('the host tutor accepts first, then the list is read again', async () => {
+    const { page } = await open('HOST_TUTOR', pending('PENDING_HOST'));
+    expect(page.block('Sviluppo web').textContent).toContain('In attesa del tutor ospitante');
+    await page.click(/^Accetta/);
     const { request } = await page.reply('POST', `${URL}/i-1/approve`, internship());
     expect(request.body).toBeNull();
-    await page.reply('GET', URL, pageOf(pending('PENDING_COMPANY')));
+    await page.reply('GET', URL, pageOf(pending('PENDING_PROMOTER')));
     await page.settle();
-    expect(page.block('Sviluppo web').textContent).toContain('In attesa dell’azienda');
-    expect(page.buttons(/^(Approva|Rifiuta)/)).toHaveLength(0);
+    expect(page.block('Sviluppo web').textContent).toContain('In attesa del tutor promotore');
+    expect(page.buttons(/^(Accetta|Rifiuta)/)).toHaveLength(0);
   });
 
-  it('the company accepts', async () => {
-    const { page } = await open('COMPANY', pending('PENDING_COMPANY'));
-    await page.click(/^Accetta/);
+  it('the promoter tutor activates', async () => {
+    const { page } = await open('PROMOTER_TUTOR', pending('PENDING_PROMOTER'));
+    await page.click(/^Attiva/);
     await page.reply('POST', `${URL}/i-1/approve`, internship());
     await page.reply('GET', URL, pageOf([internship()]));
     await page.see('10 h di 300 h · approvate 1 h 30 min');
   });
 
   it.each([
-    ['PROFESSOR', 'PENDING_PROFESSOR'],
-    ['COMPANY', 'PENDING_COMPANY'],
+    ['PROMOTER_TUTOR', 'PENDING_PROMOTER'],
+    ['HOST_TUTOR', 'PENDING_HOST'],
   ] as [Role, InternshipStatus][])('%s refuses with a reason', async (role, status) => {
     const { page } = await open(role, pending(status));
     await page.click(/^Rifiuta/);
@@ -113,22 +114,22 @@ describe('internships: requests', () => {
   });
 
   it('nothing is sent when the refusal is abandoned', async () => {
-    const { page } = await open('COMPANY', pending('PENDING_COMPANY'));
+    const { page } = await open('HOST_TUTOR', pending('PENDING_HOST'));
     await page.click(/^Rifiuta/);
     await page.click('Chiudi');
     expect(page.dialog).toBeNull();
     expect(page.pendingRequests()).toEqual([]);
   });
 
-  it('the student withdraws a request', async () => {
-    const { page } = await open('STUDENT', pending('PENDING_COMPANY'));
+  it('the trainee withdraws a request', async () => {
+    const { page } = await open('TRAINEE', pending('PENDING_HOST'));
     await page.click('Annulla richiesta per Sviluppo web');
     await page.request('POST', `${URL}/i-1/cancel`);
   });
 
   it('a request that has changed in the meantime is explained and updated', async () => {
-    const { page } = await open('PROFESSOR', pending('PENDING_PROFESSOR'));
-    await page.click(/^Approva/);
+    const { page } = await open('PROMOTER_TUTOR', pending('PENDING_PROMOTER'));
+    await page.click(/^Attiva/);
     await page.fail('POST', `${URL}/i-1/approve`, 409, 'INTERNSHIP_STATE_INVALID');
     await page.reply('GET', URL, pageOf(pending('CANCELLED')));
     await page.see('Annullato');
@@ -136,19 +137,37 @@ describe('internships: requests', () => {
   });
 
   it('a request removed in the meantime is explained, and leaves the list', async () => {
-    const { page } = await open('PROFESSOR', pending('PENDING_PROFESSOR'));
-    await page.click(/^Approva/);
+    const { page } = await open('PROMOTER_TUTOR', pending('PENDING_PROMOTER'));
+    await page.click(/^Attiva/);
     await page.fail('POST', `${URL}/i-1/approve`, 404, 'NOT_FOUND');
     await page.reply('GET', URL, pageOf([]));
     await page.see('Non ci sono tirocini da mostrare.');
     expect(page.alerts()).toEqual(['Elemento non trovato.']);
   });
 
-  it('a refused request tells who refused it and why', async () => {
-    const { page } = await open('STUDENT', [
-      internship({ status: 'REJECTED', rejectedBy: 'PROFESSOR', rejectionReason: 'Non adatta' }),
+  it.each([
+    ['PROMOTER', 'dal tutor promotore'],
+    ['HOST', 'dal tutor ospitante'],
+  ] as const)('a request refused by %s tells who did it and why', async (rejectedBy, who) => {
+    const { page } = await open('TRAINEE', [
+      internship({ status: 'REJECTED', rejectedBy, rejectionReason: 'Non adatta' }),
     ]);
-    expect(page.text).toContain('Rifiutato dal professore: Non adatta');
+    expect(page.text).toContain(`Rifiutato ${who}: Non adatta`);
+  });
+
+  it.each<[Role, string[], string[]]>([
+    ['TRAINEE', ['ospitante', 'promotore'], []],
+    ['PROMOTER_TUTOR', ['ospitante'], ['promotore']],
+    ['HOST_TUTOR', ['promotore'], ['ospitante']],
+    ['ADMIN', ['ospitante', 'promotore'], []],
+  ])('%s sees who the other tutors are', async (role, told, omitted) => {
+    const { page } = await open(role, [internship()]);
+    const names = {
+      ospitante: 'Tutor ospitante: Paolo Esposito',
+      promotore: 'Tutor promotore: Anna Bianchi',
+    } as Record<string, string>;
+    told.forEach((tutor) => expect(page.text).toContain(names[tutor]));
+    omitted.forEach((tutor) => expect(page.text).not.toContain(names[tutor]));
   });
 });
 
@@ -204,12 +223,15 @@ describe('internships: interruption by the admin', () => {
     await vi.waitFor(() => expect(page.buttons(/^Interrompi/)).toHaveLength(0));
   });
 
-  it.each(['STUDENT', 'PROFESSOR', 'COMPANY'] as Role[])('tells its reason to %s', async (role) => {
-    const { page } = await open(role);
-    expect(page.block('[INTERRUPTED]').textContent).toMatch(
-      /Interrotto il 10 apr 2026: Azienda in liquidazione/,
-    );
-  });
+  it.each(['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR'] as Role[])(
+    'tells its reason to %s',
+    async (role) => {
+      const { page } = await open(role);
+      expect(page.block('[INTERRUPTED]').textContent).toMatch(
+        /Interrotto il 10 apr 2026: Azienda in liquidazione/,
+      );
+    },
+  );
 });
 
 describe('internships: list', () => {
@@ -240,14 +262,16 @@ describe('internships: list', () => {
     expect(next.request.params.has('status')).toBe(false);
   });
 
-  it('does not offer the company the status it cannot see', async () => {
-    const { page } = await open('COMPANY');
-    const options = [...page.field('Stato').querySelectorAll('option')].map(({ value }) => value);
-    expect(options).toEqual(['', ...STATUSES.filter((status) => status !== 'PENDING_PROFESSOR')]);
-  });
+  it.each(['PROMOTER_TUTOR', 'HOST_TUTOR', 'ADMIN'] as Role[])(
+    'can be filtered by every status by %s, in the order of the flow',
+    async (role) => {
+      const { page } = await open(role);
+      expect(page.choices('Stato').values).toEqual(['', ...STATUSES]);
+    },
+  );
 
   it('goes back to the first page when the filter changes', async () => {
-    const page = await TestPage.open('/tirocini', 'PROFESSOR');
+    const page = await TestPage.open('/tirocini', 'PROMOTER_TUTOR');
     await page.reply('GET', URL, pageOf([internship()], 30));
     await page.see('Pagina 1 di 3');
     expect(page.button('Precedenti').disabled).toBe(true);
@@ -261,8 +285,8 @@ describe('internships: list', () => {
     expect(filtered.request.params.get('status')).toBe('COMPLETED');
   });
 
-  it('brings a student without internships to the offers', async () => {
-    const { page } = await open('STUDENT', []);
+  it('brings a trainee without internships to the offers', async () => {
+    const { page } = await open('TRAINEE', []);
     await page.see('Non ci sono tirocini da mostrare.');
     expect(page.root.querySelector('main a[href="/offerte"]')).not.toBeNull();
   });

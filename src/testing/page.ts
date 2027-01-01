@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -10,9 +10,10 @@ import { TestBed } from '@angular/core/testing';
 import { By, Title } from '@angular/platform-browser';
 import { convertToParamMap, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { asapScheduler, observeOn, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { appConfig } from '../app/app.config';
-import { Role, User } from '../app/core/models';
+import { AppFeatures, AppRules, Role, User } from '../app/core/models';
 import { BROWSER_NAVIGATE, OAuth } from '../app/core/oauth';
 import { demoConfig } from '../demo/demo.config';
 
@@ -45,14 +46,62 @@ export const userOf = (role: Role): User => ({
   firstName: 'Nome',
   lastName: role,
   role,
-  companyId: role === 'COMPANY' ? 'c-1' : null,
+  hostOrganizationId: role === 'HOST_TUTOR' ? 'c-1' : null,
 });
+
+/** What the admin and the installation have chosen, as the server gives it at that moment. */
+interface Installation {
+  features: Partial<AppFeatures>;
+  rules: Partial<AppRules>;
+  /** The content of `ente.json`, null when there is no such file. */
+  organization: unknown;
+  /** How many times the configuration has been read. */
+  reads: number;
+}
+
+/** That of the running test, which may change it at any time. By itself it chooses nothing. */
+export let installation: Installation;
+
+/** The options of `installation` that a test starts with. */
+export type Choices = Partial<Pick<Installation, 'features' | 'rules' | 'organization'>>;
+
+/**
+ * The configuration and the organization are read by every page, without being what its test is
+ * about: they are answered here, and every other request by the test. `manual` leaves the
+ * configuration to the test too.
+ */
+function installationBackend(manual: boolean) {
+  // The same object plays both parts.
+  const others = TestBed.inject(HttpTestingController) as unknown as HttpBackend;
+  const answer = (body: unknown) =>
+    of(new HttpResponse({ status: 200, body: structuredClone(body) })).pipe(
+      observeOn(asapScheduler),
+    );
+  const chosen = installation;
+  return {
+    handle(request: HttpRequest<unknown>) {
+      if (request.url === '/api/app-config' && !manual) {
+        chosen.reads++;
+        return answer({ features: chosen.features, rules: chosen.rules });
+      }
+      if (request.url === 'branding/ente.json') {
+        return chosen.organization === null
+          ? throwError(() => new HttpErrorResponse({ status: 404 }))
+          : answer(chosen.organization);
+      }
+      return others.handle(request);
+    },
+  };
+}
 
 /** Addresses for which the page would have been left, such as those of the authorization. */
 export let left: string[] = [];
 
-export function configure(): void {
+export function configure(choices: Choices = {}, manual = false): void {
   stubDialogs();
+  // The colours of the organization of another test are on the page itself.
+  document.documentElement.removeAttribute('style');
+  installation = { features: {}, rules: {}, organization: null, reads: 0, ...choices };
   sessionStorage.clear();
   // A new list, that what a previous test has left behind cannot reach.
   const addresses: string[] = [];
@@ -62,6 +111,7 @@ export function configure(): void {
       // With the interceptors of the application, in their order.
       ...appConfig.providers,
       provideHttpClientTesting(),
+      { provide: HttpBackend, useFactory: () => installationBackend(manual) },
       { provide: BROWSER_NAVIGATE, useValue: (url: string) => addresses.push(url) },
     ],
   });
@@ -124,8 +174,13 @@ export class TestPage {
   }
 
   /** Opens an address as the user of the given role, or as a visitor without a token. */
-  static async open(url: string, role: Role | null, secondsLeft?: number): Promise<TestPage> {
-    configure();
+  static async open(
+    url: string,
+    role: Role | null,
+    secondsLeft?: number,
+    choices?: Choices,
+  ): Promise<TestPage> {
+    configure(choices);
     if (role) {
       signIn(undefined, undefined, secondsLeft);
     }

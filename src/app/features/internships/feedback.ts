@@ -15,7 +15,7 @@ import { Frozen } from '../../shared/frozen';
 /** The internships a feedback can be about, or has been. */
 const STATUSES: InternshipStatus[] = ['ACTIVE', 'COMPLETED', 'INTERRUPTED'];
 
-/** Feedback on the students: written by the company, read by the professor. */
+/** Feedback on the trainees: written by the host organization, read by the promoter tutor. */
 @Component({
   selector: 'app-feedback',
   styles: `
@@ -34,10 +34,10 @@ const STATUSES: InternshipStatus[] = ['ACTIVE', 'COMPLETED', 'INTERRUPTED'];
   imports: [Frozen, Avatar, Button, DatePipe, ListSearch, PageHeader, State],
   template: `
     <app-page-header heading="Feedback" kicker="Valutazioni">
-      @if (isCompany) {
+      @if (isHost) {
         <p subtitle>Scrivi un feedback sui tuoi tirocinanti.</p>
       } @else {
-        <p subtitle>I feedback delle aziende sui tuoi studenti.</p>
+        <p subtitle>I feedback dei tutor ospitanti sui tuoi tirocinanti.</p>
       }
     </app-page-header>
     <app-list-search
@@ -57,19 +57,19 @@ const STATUSES: InternshipStatus[] = ['ACTIVE', 'COMPLETED', 'INTERRUPTED'];
     @if (eligible().length) {
       <div class="stack list">
         <div class="field">
-          <label for="internship">Studente</label>
+          <label for="internship">Tirocinante</label>
           <select #choice id="internship" class="input" (change)="selected.set(choice.value)">
             @for (item of eligible(); track item.id) {
               <option [value]="item.id" [selected]="item.id === selected()">
-                {{ item.student.lastName }} {{ item.student.firstName }} · {{ item.offer.title }}
+                {{ item.trainee.lastName }} {{ item.trainee.firstName }} · {{ item.offer.title }}
               </option>
             }
           </select>
         </div>
 
-        @if (isCompany && interrupted()) {
+        @if (isHost && interrupted()) {
           <p class="notice">Il tirocinio è stato interrotto: non si aggiungono nuovi feedback.</p>
-        } @else if (isCompany) {
+        } @else if (isHost) {
           <app-frozen [locked]="sending()">
             <form class="card form" (submit)="send($event)">
               <div class="field">
@@ -86,7 +86,7 @@ const STATUSES: InternshipStatus[] = ['ACTIVE', 'COMPLETED', 'INTERRUPTED'];
                   (input)="write(text.value)"
                 ></textarea>
                 <p id="text-hint" class="hint">
-                  Scrivi il testo per inviarlo. Lo leggerà il professore del tirocinio e non potrai
+                  Scrivi il testo per inviarlo. Lo leggerà il tutor promotore e non potrai
                   modificarlo.
                 </p>
               </div>
@@ -140,7 +140,7 @@ const STATUSES: InternshipStatus[] = ['ACTIVE', 'COMPLETED', 'INTERRUPTED'];
 })
 export class FeedbackPage {
   private readonly api = inject(Api);
-  protected readonly isCompany = inject(Session).user()?.role === 'COMPANY';
+  protected readonly isHost = inject(Session).user()?.role === 'HOST_TUTOR';
 
   protected readonly search = signal('');
   protected readonly internships = rxResource({

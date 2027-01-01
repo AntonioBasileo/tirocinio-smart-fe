@@ -12,7 +12,7 @@ const feedback = (text: string): Feedback => ({
 const giulia = internship({
   id: 'i-2',
   status: 'COMPLETED',
-  student: { id: 's-2', firstName: 'Giulia', lastName: 'Ferrara', email: 'g@example.test' },
+  trainee: { id: 's-2', firstName: 'Giulia', lastName: 'Ferrara', email: 'g@example.test' },
 });
 
 async function open(role: Role) {
@@ -20,29 +20,29 @@ async function open(role: Role) {
   await page.reply(
     'GET',
     '/api/internships',
-    pageOf([internship({ id: 'i-0', status: 'PENDING_COMPANY' }), internship(), giulia]),
+    pageOf([internship({ id: 'i-0', status: 'PENDING_HOST' }), internship(), giulia]),
   );
   return page;
 }
 
 describe('feedback', () => {
-  it('is only read by the professor, for the student they choose', async () => {
-    const page = await open('PROFESSOR');
+  it('is only read by the promoter tutor, for the trainee they choose', async () => {
+    const page = await open('PROMOTER_TUTOR');
     await page.reply('GET', '/api/internships/i-1/feedback', [feedback('Molto autonomo')]);
     await page.see('Molto autonomo');
     expect(page.text).toContain('Paolo Esposito · 1 apr 2026');
     expect(page.root.querySelector('textarea')).toBeNull();
 
     // A request not accepted yet has no feedback.
-    expect(page.field('Studente').querySelectorAll('option')).toHaveLength(2);
-    await page.fill('Studente', 'i-2');
+    expect(page.field('Tirocinante').querySelectorAll('option')).toHaveLength(2);
+    await page.fill('Tirocinante', 'i-2');
     await page.reply('GET', '/api/internships/i-2/feedback', []);
     await page.see('Nessun feedback per questo tirocinio.');
     expect(page.text).not.toContain('Molto autonomo');
   });
 
-  it('is written by the company', async () => {
-    const page = await open('COMPANY');
+  it('is written by the host tutor', async () => {
+    const page = await open('HOST_TUTOR');
     await page.reply('GET', '/api/internships/i-1/feedback', []);
     await page.fill('Nuovo feedback', '   ');
     expect(page.button('Invia').disabled).toBe(true);
@@ -59,8 +59,8 @@ describe('feedback', () => {
     expect(page.field('Nuovo feedback').value).toBe('');
   });
 
-  it('is not lost when the server refuses it, nor sent to another student', async () => {
-    const page = await open('COMPANY');
+  it('is not lost when the server refuses it, nor sent to another trainee', async () => {
+    const page = await open('HOST_TUTOR');
     await page.reply('GET', '/api/internships/i-1/feedback', []);
     await page.fill('Nuovo feedback', 'Molto autonomo');
     await page.click('Invia');
@@ -68,12 +68,12 @@ describe('feedback', () => {
     await page.see('Server non raggiungibile.');
     await page.reply('GET', '/api/internships/i-1/feedback', []);
     expect(page.field('Nuovo feedback').value).toBe('Molto autonomo');
-    await page.fill('Studente', 'i-2');
+    await page.fill('Tirocinante', 'i-2');
     expect(page.field('Nuovo feedback').value).toBe('');
     expect(page.alerts()).toEqual([]);
 
     // Back to the first one there are its text and its error, until it is sent.
-    await page.fill('Studente', 'i-1');
+    await page.fill('Tirocinante', 'i-1');
     expect(page.field('Nuovo feedback').value).toBe('Molto autonomo');
     expect(page.alerts()).toEqual([
       'Server non raggiungibile. L’operazione potrebbe essere riuscita: ' +
@@ -89,21 +89,21 @@ describe('feedback', () => {
     expect(page.alerts()).toEqual([]);
   });
 
-  it('that fails after another student has been chosen is told only on its own', async () => {
-    const page = await open('COMPANY');
+  it('that fails after another trainee has been chosen is told only on its own', async () => {
+    const page = await open('HOST_TUTOR');
     await page.settle();
     await page.fill('Nuovo feedback', 'Molto autonomo');
     await page.click('Invia');
-    await page.fill('Studente', 'i-2');
+    await page.fill('Tirocinante', 'i-2');
     await page.fail('POST', '/api/internships/i-1/feedback', 409, 'INTERNSHIP_NOT_ACTIVE');
     await page.settle();
     expect(page.alerts()).toEqual([]);
-    await page.fill('Studente', 'i-1');
+    await page.fill('Tirocinante', 'i-1');
     expect(page.alerts()).toEqual(['Il tirocinio non è attivo.']);
     expect(page.field('Nuovo feedback').value).toBe('Molto autonomo');
   });
 
-  it.each(['COMPANY', 'PROFESSOR'] as Role[])(
+  it.each(['HOST_TUTOR', 'PROMOTER_TUTOR'] as Role[])(
     'of an interrupted internship is read by %s but not added',
     async (role) => {
       const page = await TestPage.open('/feedback', role);
@@ -115,15 +115,15 @@ describe('feedback', () => {
       await page.reply('GET', '/api/internships/i-1/feedback', [feedback('Molto autonomo')]);
       await page.see('Molto autonomo');
       expect(page.root.querySelector('textarea')).toBeNull();
-      expect(page.text.includes('non si aggiungono nuovi feedback')).toBe(role === 'COMPANY');
-      // It depends on the student who is chosen.
-      await page.fill('Studente', 'i-2');
-      expect(page.root.querySelectorAll('textarea')).toHaveLength(role === 'COMPANY' ? 1 : 0);
+      expect(page.text.includes('non si aggiungono nuovi feedback')).toBe(role === 'HOST_TUTOR');
+      // It depends on the trainee who is chosen.
+      await page.fill('Tirocinante', 'i-2');
+      expect(page.root.querySelectorAll('textarea')).toHaveLength(role === 'HOST_TUTOR' ? 1 : 0);
     },
   );
 
   it('looks for the internship on the server, among those that can have some', async () => {
-    const page = await TestPage.open('/feedback', 'COMPANY');
+    const page = await TestPage.open('/feedback', 'HOST_TUTOR');
     const first = await page.reply('GET', '/api/internships', pageOf([internship()], 45));
     expect(first.request.params.toString()).toBe(
       'status=ACTIVE&status=COMPLETED&status=INTERRUPTED&size=20',
@@ -135,7 +135,7 @@ describe('feedback', () => {
     expect(search.request.params.get('q')).toBe('ferrara giulia');
     expect(search.request.params.getAll('status')).toEqual(['ACTIVE', 'COMPLETED', 'INTERRUPTED']);
     await page.settle();
-    expect(page.choices('Studente')).toEqual({ values: ['i-2'], chosen: 'i-2' });
+    expect(page.choices('Tirocinante')).toEqual({ values: ['i-2'], chosen: 'i-2' });
     expect(page.text).not.toContain('affina la ricerca');
 
     await page.fill('Cerca tirocinio', 'nessuno');
@@ -146,10 +146,10 @@ describe('feedback', () => {
   });
 
   it('has a text for each internship, which a search does not lose', async () => {
-    const page = await open('COMPANY');
+    const page = await open('HOST_TUTOR');
     await page.settle();
     await page.fill('Nuovo feedback', 'Per Mario');
-    await page.fill('Studente', 'i-2');
+    await page.fill('Tirocinante', 'i-2');
     expect(page.field('Nuovo feedback').value).toBe('');
     await page.fill('Nuovo feedback', 'Per Giulia');
 
@@ -159,9 +159,9 @@ describe('feedback', () => {
     await page.fill('Cerca tirocinio', '');
     await page.reply('GET', '/api/internships', pageOf([internship(), giulia]));
     await page.settle();
-    expect(page.choices('Studente').chosen).toBe('i-1');
+    expect(page.choices('Tirocinante').chosen).toBe('i-1');
     expect(page.field('Nuovo feedback').value).toBe('Per Mario');
-    await page.fill('Studente', 'i-2');
+    await page.fill('Tirocinante', 'i-2');
     expect(page.field('Nuovo feedback').value).toBe('Per Giulia');
 
     // Sending one leaves the other.
@@ -174,12 +174,12 @@ describe('feedback', () => {
     expect(request.body).toEqual({ text: 'Per Giulia' });
     await page.settle();
     expect(page.field('Nuovo feedback').value).toBe('');
-    await page.fill('Studente', 'i-1');
+    await page.fill('Tirocinante', 'i-1');
     expect(page.field('Nuovo feedback').value).toBe('Per Mario');
   });
 
-  it('explains when there are no students to write about', async () => {
-    const page = await TestPage.open('/feedback', 'COMPANY');
+  it('explains when there are no trainees to write about', async () => {
+    const page = await TestPage.open('/feedback', 'HOST_TUTOR');
     await page.reply('GET', '/api/internships', pageOf([internship({ status: 'REJECTED' })]));
     await page.see('Non ci sono tirocini attivi o conclusi.');
     expect(page.root.querySelector('form')).toBeNull();

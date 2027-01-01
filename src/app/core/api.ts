@@ -3,28 +3,29 @@ import { inject, Service } from '@angular/core';
 import { API_URL, query } from './http';
 import { ifUnknown } from './writes';
 import {
+  AppSettings,
   AgreementStatus,
-  Company,
-  CompanyInput,
-  CompanyWithPassword,
-  DegreeLevel,
+  HostOrganization,
+  HostOrganizationInput,
+  HostOrganizationWithPassword,
   Feedback,
   HourDefaults,
   Internship,
   InternshipStatus,
   ManagedUser,
+  NewPerson,
   NewUser,
   Offer,
   OfferInput,
   Page,
-  ProfessorChoice,
+  PromoterTutorChoice,
   Proposal,
   Recommendations,
   Register,
   RegisterEntry,
   RegisterEntryInput,
   Role,
-  StudentProfile,
+  TraineeProfile,
   UserWithPassword,
 } from './models';
 
@@ -59,10 +60,17 @@ export class Api {
     return this.http.post<UserWithPassword>(url, null, { context });
   }
 
-  deactivateUser(userId: string, replacementProfessorId?: string) {
-    return this.http.post<ManagedUser>(
+  /**
+   * Null if the account is gone: a host tutor who never signed in is deleted instead of
+   * deactivated.
+   */
+  deactivateUser(
+    userId: string,
+    replacements: { replacementPromoterTutorId?: string; replacementHostTutorId?: string } = {},
+  ) {
+    return this.http.post<ManagedUser | null>(
       `${API_URL}/users/${encodeURIComponent(userId)}/deactivate`,
-      replacementProfessorId ? { replacementProfessorId } : {},
+      replacements,
     );
   }
 
@@ -77,21 +85,21 @@ export class Api {
     );
   }
 
-  /** Deletes a student and everything about them, for good. */
+  /** Deletes a trainee and everything about them, for good. */
   eraseUser(userId: string, confirmEmail: string) {
     const url = `${API_URL}/users/${encodeURIComponent(userId)}/erase`;
     return this.http.post<void>(url, { confirmEmail });
   }
 
-  setStudentNumber(userId: string, studentNumber: string) {
-    const url = `${API_URL}/users/${encodeURIComponent(userId)}/student-number`;
-    return this.http.put<ManagedUser>(url, { studentNumber });
+  setTraineeCode(userId: string, traineeCode: string | null) {
+    const url = `${API_URL}/users/${encodeURIComponent(userId)}/trainee-code`;
+    return this.http.put<ManagedUser>(url, { traineeCode });
   }
 
   /** How many waiting requests would be removed. */
-  companyPendingRequests(companyId: string) {
+  hostOrganizationPendingRequests(hostOrganizationId: string) {
     return this.get<{ count: number }>(
-      `/companies/${encodeURIComponent(companyId)}/pending-requests`,
+      `/host-organizations/${encodeURIComponent(hostOrganizationId)}/pending-requests`,
     );
   }
 
@@ -99,38 +107,45 @@ export class Api {
     return this.get<{ count: number }>(`/offers/${encodeURIComponent(offerId)}/pending-requests`);
   }
 
-  companies(filter: PageQuery & { agreementStatus?: AgreementStatus | '' }) {
-    return this.get<Page<Company>>('/companies', { ...filter });
+  hostOrganizations(filter: PageQuery & { agreementStatus?: AgreementStatus | '' }) {
+    return this.get<Page<HostOrganization>>('/host-organizations', { ...filter });
   }
 
-  createCompany(data: CompanyInput) {
+  createHostOrganization(data: HostOrganizationInput) {
     const context = ifUnknown(
-      'se l’azienda è nell’elenco, la password provvisoria è persa: genera una nuova password ' +
-        'per il delegato da Utenti.',
+      'se il soggetto ospitante è nell’elenco, la password provvisoria è persa: genera una nuova ' +
+        'password per il tutor da Utenti.',
     );
-    return this.http.post<CompanyWithPassword>(`${API_URL}/companies`, data, { context });
+    const url = `${API_URL}/host-organizations`;
+    return this.http.post<HostOrganizationWithPassword>(url, data, { context });
   }
 
-  replaceDelegate(companyId: string, delegate: CompanyInput['delegate']) {
-    const context = ifUnknown(
-      'se il delegato risulta sostituito, la password provvisoria è persa: genera una nuova ' +
-        'password da Utenti.',
+  /** The deactivated ones too. */
+  hostTutors(hostOrganizationId: string) {
+    return this.get<ManagedUser[]>(
+      `/host-organizations/${encodeURIComponent(hostOrganizationId)}/tutors`,
     );
-    return this.http.put<CompanyWithPassword>(
-      `${API_URL}/companies/${encodeURIComponent(companyId)}/delegate`,
-      delegate,
+  }
+
+  addHostTutor(hostOrganizationId: string, tutor: NewPerson) {
+    const context = ifUnknown(
+      'se il tutor è nell’elenco, la password provvisoria è persa: generane una nuova da Utenti.',
+    );
+    return this.http.post<UserWithPassword>(
+      `${API_URL}/host-organizations/${encodeURIComponent(hostOrganizationId)}/tutors`,
+      tutor,
       { context },
     );
   }
 
-  setAgreement(companyId: string, status: AgreementStatus) {
-    return this.http.put<Company>(
-      `${API_URL}/companies/${encodeURIComponent(companyId)}/agreement`,
+  setAgreement(hostOrganizationId: string, status: AgreementStatus) {
+    return this.http.put<HostOrganization>(
+      `${API_URL}/host-organizations/${encodeURIComponent(hostOrganizationId)}/agreement`,
       { status },
     );
   }
 
-  offers(filter: PageQuery & { degreeLevel?: string }) {
+  offers(filter: PageQuery) {
     return this.get<Page<Offer>>('/offers', { ...filter });
   }
 
@@ -148,34 +163,38 @@ export class Api {
     return this.http.put<HourDefaults>(`${API_URL}/settings/internship-hours`, data);
   }
 
-  /** All the active professors, without pages. */
-  professors() {
-    return this.get<ProfessorChoice[]>('/professors');
+  /** All the active promoter tutors, without pages. */
+  promoterTutors() {
+    return this.get<PromoterTutorChoice[]>('/promoter-tutors');
   }
 
   myProfile() {
-    return this.get<StudentProfile>('/me/student-profile');
+    return this.get<TraineeProfile>('/me/trainee-profile');
   }
 
-  saveProfile(data: { professorId: string | null; hardSkills: string[]; softSkills: string[] }) {
-    return this.http.put<StudentProfile>(`${API_URL}/me/student-profile`, data);
+  saveProfile(data: {
+    promoterTutorId: string | null;
+    hardSkills: string[];
+    softSkills: string[];
+  }) {
+    return this.http.put<TraineeProfile>(`${API_URL}/me/trainee-profile`, data);
   }
 
-  students(filter: PageQuery & { degreeLevel?: DegreeLevel }) {
-    return this.get<Page<StudentProfile>>('/students', { ...filter });
+  trainees(filter: PageQuery) {
+    return this.get<Page<TraineeProfile>>('/trainees', { ...filter });
   }
 
   proposals() {
     return this.get<Proposal[]>('/proposals');
   }
 
-  propose(data: { studentId: string; offerId: string; message: string | null }) {
+  propose(data: { traineeId: string; offerId: string; message: string | null }) {
     return this.http.post<Proposal>(`${API_URL}/proposals`, data);
   }
 
-  /** Of the logged-in student, or of the given one for their professor. */
-  recommendations(studentId?: string) {
-    const path = studentId ? `/students/${encodeURIComponent(studentId)}` : '/me';
+  /** Of the logged-in trainee, or of the given one for their promoter tutor. */
+  recommendations(traineeId?: string) {
+    const path = traineeId ? `/trainees/${encodeURIComponent(traineeId)}` : '/me';
     return this.get<Recommendations>(`${path}/recommendations`);
   }
 
@@ -252,5 +271,13 @@ export class Api {
     params: Record<string, string | number | readonly string[] | undefined> = {},
   ) {
     return this.http.get<T>(`${API_URL}${path}`, { params: query(params) });
+  }
+
+  appSettings() {
+    return this.http.get<AppSettings>(`${API_URL}/settings/app`);
+  }
+
+  saveAppSettings(settings: AppSettings) {
+    return this.http.put<AppSettings>(`${API_URL}/settings/app`, settings);
   }
 }

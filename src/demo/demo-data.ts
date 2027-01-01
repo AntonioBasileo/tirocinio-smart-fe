@@ -1,6 +1,6 @@
 import {
   AppNotification,
-  Company,
+  HostOrganization,
   Feedback,
   HourDefaults,
   Internship,
@@ -8,7 +8,7 @@ import {
   Offer,
   Proposal,
   RegisterEntry,
-  StudentProfile,
+  TraineeProfile,
 } from '../app/core/models';
 import { today } from '../app/shared/format';
 
@@ -23,14 +23,14 @@ const user = (
   firstName: string,
   lastName: string,
   email: string,
-  companyId: string | null = null,
+  hostOrganizationId: string | null = null,
 ): ManagedUser => ({
   id,
   role,
   firstName,
   lastName,
   email,
-  companyId,
+  hostOrganizationId,
   status: 'ACTIVE',
   mustChangePassword: false,
   temporaryPasswordExpiresAt: null,
@@ -38,127 +38,128 @@ const user = (
 
 const ref = ({ id, firstName, lastName }: ManagedUser) => ({ id, firstName, lastName });
 
-const admin = user('u-admin', 'ADMIN', 'Sara', 'Greco', 'admin@unisa.example');
-const professor = user('u-prof', 'PROFESSOR', 'Anna', 'Bianchi', 'a.bianchi@unisa.example');
-const otherProfessor = user('u-prof2', 'PROFESSOR', 'Marco', 'De Luca', 'm.deluca@unisa.example');
-const delegate = user('u-company', 'COMPANY', 'Paolo', 'Esposito', 'hr@techsalerno.example', 'c-1');
-const otherDelegate = user(
-  'u-company2',
-  'COMPANY',
+const admin = user('u-admin', 'ADMIN', 'Sara', 'Greco', 'admin@ente.example');
+const promoter = user('u-prof', 'PROMOTER_TUTOR', 'Anna', 'Bianchi', 'a.bianchi@ente.example');
+const otherPromoter = user(
+  'u-prof2',
+  'PROMOTER_TUTOR',
+  'Marco',
+  'De Luca',
+  'm.deluca@ente.example',
+);
+const host = user(
+  'u-host',
+  'HOST_TUTOR',
+  'Paolo',
+  'Esposito',
+  'p.esposito@techsalerno.example',
+  'h-1',
+);
+const colleague = user(
+  'u-host3',
+  'HOST_TUTOR',
+  'Laura',
+  'Fontana',
+  'l.fontana@techsalerno.example',
+  'h-1',
+);
+const otherHost = user(
+  'u-host2',
+  'HOST_TUTOR',
   'Elena',
   'Russo',
-  'hr@cloudcampania.example',
-  'c-2',
+  'e.russo@cloudcampania.example',
+  'h-2',
 );
-const mario = user('u-mario', 'STUDENT', 'Mario', 'Rossi', 'demo-studente-1@studenti.unisa.it');
-const giulia = user(
-  'u-giulia',
-  'STUDENT',
-  'Giulia',
-  'Ferrara',
-  'demo-studente-2@studenti.unisa.it',
-);
-const luca = user('u-luca', 'STUDENT', 'Luca', 'Marino', 'demo-studente-3@studenti.unisa.it');
+const mario = user('u-mario', 'TRAINEE', 'Mario', 'Rossi', 'demo-tirocinante-1@example.com');
+const giulia = user('u-giulia', 'TRAINEE', 'Giulia', 'Ferrara', 'demo-tirocinante-2@example.com');
+const luca = user('u-luca', 'TRAINEE', 'Luca', 'Marino', 'demo-tirocinante-3@example.com');
 
 /** Added by an administrator, and not signed in yet. */
 const chiara: ManagedUser = {
-  ...user('u-chiara', 'STUDENT', 'Chiara', 'Conte', 'demo-studente-4@studenti.unisa.it'),
+  ...user('u-chiara', 'TRAINEE', 'Chiara', 'Conte', 'demo-tirocinante-4@example.com'),
   mustChangePassword: true,
   temporaryPasswordExpiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
 };
 
-const student = (
+const trainee = (
   account: ManagedUser,
-  studentNumber: string,
-  degreeLevel: StudentProfile['degreeLevel'],
+  traineeCode: string | null,
   hardSkills: string[],
   softSkills: string[],
-): StudentProfile => ({
+): TraineeProfile => ({
   ...ref(account),
   email: account.email,
-  studentNumber,
-  degreeLevel,
+  traineeCode,
   hardSkills,
   softSkills,
-  professor: ref(professor),
+  promoterTutor: ref(promoter),
 });
 
-const companies: Company[] = [
+const hostOrganizations: HostOrganization[] = [
   {
-    id: 'c-1',
+    id: 'h-1',
     name: 'Tech Salerno S.r.l.',
     vatNumber: '01234567890',
     city: 'Salerno',
     website: null,
     description: null,
     agreementStatus: 'ACTIVE',
-    delegate,
   },
   {
-    id: 'c-2',
+    id: 'h-2',
     name: 'Cloud Campania S.p.A.',
     vatNumber: '09876543210',
     city: 'Fisciano',
     website: null,
     description: null,
     agreementStatus: 'ACTIVE',
-    delegate: otherDelegate,
   },
 ];
 
 const offer = (
   id: string,
-  company: Company,
+  hostOrganization: HostOrganization,
+  tutor: ManagedUser,
   title: string,
-  degreeLevel: Offer['degreeLevel'],
+  requiredHours: number,
   hardSkills: string[],
   softSkills: string[],
 ): Offer => ({
   id,
-  company: { id: company.id, name: company.name },
+  hostOrganization: { id: hostOrganization.id, name: hostOrganization.name },
+  hostTutor: ref(tutor),
   title,
   description: 'Affiancherai il team nello sviluppo di un prodotto reale, con un tutor dedicato.',
-  degreeLevel,
-  requiredHours: degreeLevel === 'MASTER' ? 450 : 300,
+  requiredHours,
   hardSkills,
   softSkills,
-  location: company.city,
+  location: hostOrganization.city,
   status: 'OPEN',
 });
 
+const [tech, cloud] = hostOrganizations;
 const offers: Offer[] = [
   offer(
     'o-1',
-    companies[0],
+    tech,
+    host,
     'Sviluppo web con Angular',
-    'BACHELOR',
+    300,
     ['Angular', 'TypeScript', 'HTML'],
     ['Lavoro di squadra'],
   ),
-  offer(
-    'o-2',
-    companies[0],
-    'Back end Java',
-    'BACHELOR',
-    ['Java', 'SQL', 'Spring'],
-    ['Problem solving'],
-  ),
+  offer('o-2', tech, host, 'Back end Java', 300, ['Java', 'SQL', 'Spring'], ['Problem solving']),
   offer(
     'o-3',
-    companies[1],
+    cloud,
+    otherHost,
     'Data engineering',
-    'MASTER',
+    450,
     ['Python', 'SQL', 'Cloud'],
     ['Comunicazione'],
   ),
-  offer(
-    'o-4',
-    companies[1],
-    'DevOps e automazione',
-    'BACHELOR',
-    ['Linux', 'Docker'],
-    ['Autonomia'],
-  ),
+  offer('o-4', cloud, otherHost, 'DevOps e automazione', 250, ['Linux', 'Docker'], ['Autonomia']),
 ];
 
 const internship = (
@@ -169,10 +170,11 @@ const internship = (
 ): Internship => ({
   id,
   status,
-  student: { ...ref(who), email: who.email },
-  professor: ref(professor),
-  offer: { id: choice.id, title: choice.title, degreeLevel: choice.degreeLevel },
-  company: choice.company,
+  trainee: { ...ref(who), email: who.email },
+  promoterTutor: ref(promoter),
+  hostTutor: choice.hostTutor,
+  offer: { id: choice.id, title: choice.title },
+  hostOrganization: choice.hostOrganization,
   requiredHours: choice.requiredHours,
   loggedMinutes: 0,
   approvedMinutes: 0,
@@ -181,6 +183,8 @@ const internship = (
   completedAt: null,
   rejectionReason: null,
   rejectedBy: null,
+  interruptedAt: null,
+  interruptionReason: null,
 });
 
 /** 37 working days of 8 hours, up to yesterday: 4 hours short of the 300 of the offer. */
@@ -200,7 +204,7 @@ function pastEntries(): RegisterEntry[] {
         activity: 'Sviluppo di componenti e revisione del codice con il tutor.',
         status: 'PENDING',
         rejectionReason: null,
-        createdBy: { ...ref(mario), role: 'STUDENT' },
+        createdBy: { ...ref(mario), role: 'TRAINEE' },
         approvedAt: null,
       });
     }
@@ -217,6 +221,10 @@ const news = (
   userId: string,
   data: Pick<AppNotification, 'type' | 'administrator' | 'actor'>,
 ): AppNotification & { userId: string } => ({
+  offerTitle: null,
+  hostOrganizationName: null,
+  promoterTutor: null,
+  hostTutor: null,
   ...data,
   id,
   userId,
@@ -229,31 +237,32 @@ export function demoData() {
   return structuredClone({
     users: [
       admin,
-      professor,
-      otherProfessor,
-      delegate,
-      otherDelegate,
+      promoter,
+      otherPromoter,
+      host,
+      colleague,
+      otherHost,
       mario,
       giulia,
       luca,
       chiara,
     ] as ManagedUser[],
-    companies,
+    hostOrganizations,
     offers,
-    defaults: { bachelor: 300, master: 450 } as HourDefaults,
-    students: [
-      student(mario, '0512100001', 'BACHELOR', ['Angular', 'TypeScript'], ['Lavoro di squadra']),
-      student(giulia, '0522500002', 'MASTER', ['Python', 'SQL'], ['Comunicazione']),
-      student(luca, '0512100003', 'BACHELOR', ['Java', 'SQL'], ['Problem solving']),
-      { ...student(chiara, '0512100004', 'BACHELOR', ['Angular'], []), professor: null },
+    defaults: { hours: 300 } as HourDefaults,
+    trainees: [
+      trainee(mario, '0512100001', ['Angular', 'TypeScript'], ['Lavoro di squadra']),
+      trainee(giulia, '0522500002', ['Python', 'SQL'], ['Comunicazione']),
+      trainee(luca, null, ['Java', 'SQL'], ['Problem solving']),
+      { ...trainee(chiara, '0512100004', ['Angular'], []), promoterTutor: null },
     ],
     internships: [
       internship('i-1', mario, offers[0], 'ACTIVE'),
-      internship('i-2', giulia, offers[2], 'PENDING_PROFESSOR'),
-      internship('i-3', luca, offers[1], 'PENDING_COMPANY'),
+      internship('i-2', giulia, offers[2], 'PENDING_PROMOTER'),
+      internship('i-3', luca, offers[1], 'PENDING_HOST'),
     ],
     entries: { 'i-1': pastEntries() } as Record<string, RegisterEntry[]>,
-    finalApprovals: {} as Record<string, { approvedAt: string; professorId: string }>,
+    finalApprovals: {} as Record<string, { approvedAt: string; promoterTutorId: string }>,
     feedback: {} as Record<string, Feedback[]>,
     proposals: [] as Proposal[],
     notifications: [

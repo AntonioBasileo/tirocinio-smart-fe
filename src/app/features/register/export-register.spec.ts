@@ -90,9 +90,9 @@ describe('exportRegister', () => {
     expect(fileName).toBe('registro-Rossi.xlsx');
     const rows = (await readSheet(file!)).map((row) => row.map(({ value }) => value));
     expect(rows.filter((row) => row.length)).toEqual([
-      ['Studente', 'Mario Rossi'],
+      ['Tirocinante', 'Mario Rossi'],
       ['Tirocinio', 'Sviluppo web'],
-      ['Azienda', 'Tech Salerno'],
+      ['Soggetto ospitante', 'Tech Salerno'],
       ['Data', 'Ingresso', 'Uscita', 'Attività svolta', 'Ore', 'Stato'],
       ['10/03/2026', '09:00', '13:00', 'Analisi dei requisiti', '4', 'Approvata'],
       ['10/03/2026', '14:00', '15:30', 'Analisi dei requisiti', '1.5', 'Da approvare'],
@@ -103,7 +103,7 @@ describe('exportRegister', () => {
   });
 
   it('writes the days from the first one, unlike the page', async () => {
-    const page = await TestPage.open('/tirocini/i-1/registro', 'STUDENT');
+    const page = await TestPage.open('/tirocini/i-1/registro', 'TRAINEE');
     await page.reply('GET', '/api/internships/i-1', internship());
     await page.reply(
       'GET',
@@ -126,7 +126,7 @@ describe('exportRegister', () => {
     const NAME = 'Esporta in Excel';
 
     async function open() {
-      const page = await TestPage.open('/tirocini/i-1/registro', 'STUDENT');
+      const page = await TestPage.open('/tirocini/i-1/registro', 'TRAINEE');
       await page.reply('GET', '/api/internships/i-1', internship());
       await page.reply('GET', '/api/internships/i-1/register', register([entry()]));
       await page.see('Analisi dei requisiti');
@@ -181,9 +181,9 @@ describe('exportRegister', () => {
     await exportRegister(
       {
         ...base,
-        student: { ...base.student, firstName: '=1+1', lastName: '@SUM(A1)' },
+        trainee: { ...base.trainee, firstName: '=1+1', lastName: '@SUM(A1)' },
         offer: { ...base.offer, title: '+cmd' },
-        company: { ...base.company, name: '-2+3' },
+        hostOrganization: { ...base.hostOrganization, name: '-2+3' },
       },
       register([entry({ activity: formula }), entry({ id: 'e-2', activity: '<b>&"\n1' })]),
     );
@@ -192,7 +192,7 @@ describe('exportRegister', () => {
     for (const text of ['=1+1 @SUM(A1)', '+cmd', '-2+3', formula, '<b>&"\n1']) {
       expect(cells.find((cell) => cell.value === text)?.type, text).toMatch(/^(s|inlineStr)$/);
     }
-    // The name of the student ends up in the name of the file.
+    // The name of the trainee ends up in the name of the file.
     expect(fileName).toBe('registro--SUM-A1-.xlsx');
   });
 });

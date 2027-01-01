@@ -6,7 +6,7 @@ import { Button } from '../../shared/button';
 
 /** A password just generated, which whoever shows this keeps only until it is closed. */
 export interface IssuedPassword {
-  user: ManagedUser;
+  user: Pick<ManagedUser, 'firstName' | 'lastName' | 'email'>;
   temporaryPassword: string;
   expiresAt: string;
 }

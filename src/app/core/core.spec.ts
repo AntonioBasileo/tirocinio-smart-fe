@@ -7,7 +7,14 @@ import { dayInItaly, formatMinutes, today } from '../shared/format';
 import { errorMessage, query } from './http';
 import { AppNotification, InternshipStatus, Page, Role } from './models';
 import { Notifications } from './notifications';
-import { canApproveDays, canDecide, canManageOffers, canWriteRegister } from './permissions';
+import {
+  canApproveDays,
+  canDecide,
+  canManageOffers,
+  canWriteRegister,
+  hasStarted,
+  isWaiting,
+} from './permissions';
 
 describe('errorMessage', () => {
   const generic = 'Operazione non riuscita. Riprova.';
@@ -17,38 +24,42 @@ describe('errorMessage', () => {
       'WRONG_PASSWORD',
       'EMAIL_ALREADY_USED',
       'VAT_NUMBER_ALREADY_USED',
-      'STUDENT_NUMBER_TAKEN',
+      'TRAINEE_CODE_TAKEN',
+      'TRAINEE_CODE_REQUIRED',
       'PASSWORD_CHANGE_REQUIRED',
       'TEMPORARY_PASSWORD_EXPIRED',
       'PASSWORD_ALREADY_CHOSEN',
       'CANNOT_RESET_SELF',
       'USER_DEACTIVATED',
-      'DELEGATE_REPLACED',
       'USER_NOT_DEACTIVATED',
       'CANNOT_DEACTIVATE_SELF',
-      'DELEGATE_CANNOT_BE_DEACTIVATED',
-      'STUDENT_MUST_BE_ERASED',
-      'REPLACEMENT_PROFESSOR_REQUIRED',
+      'TRAINEE_MUST_BE_ERASED',
+      'REPLACEMENT_PROMOTER_TUTOR_REQUIRED',
+      'REPLACEMENT_HOST_TUTOR_REQUIRED',
+      'HOST_TUTOR_REQUIRED',
       'CONFIRMATION_MISMATCH',
-      'NOT_A_STUDENT',
-      'STUDENT_HAS_ACTIVE_INTERNSHIP',
-      'COMPANY_REQUIRED',
+      'NOT_A_TRAINEE',
+      'TRAINEE_HAS_ACTIVE_INTERNSHIP',
       'AGREEMENT_INACTIVE',
-      'PROFESSOR_REQUIRED',
-      'PROFESSOR_LOCKED',
+      'PROMOTER_TUTOR_REQUIRED',
+      'PROMOTER_TUTOR_LOCKED',
       'INTERNSHIP_ALREADY_OPEN',
       'INTERNSHIP_STATE_INVALID',
       'OFFER_NOT_AVAILABLE',
-      'DEGREE_LEVEL_MISMATCH',
       'ENTRY_OVERLAP',
       'ENTRY_IN_FUTURE',
       'ENTRY_BEFORE_START',
       'ENTRY_LOCKED',
+      'ENTRY_ON_WEEKEND',
+      'ENTRY_DEADLINE_EXPIRED',
+      'ENTRY_DAILY_LIMIT_EXCEEDED',
       'INVALID_TIME_RANGE',
       'INTERNSHIP_NOT_ACTIVE',
       'REGISTER_NOT_APPROVABLE',
       'ENTRY_CHANGED',
       'REGISTER_CHANGED',
+      'FEATURE_DISABLED',
+      'SETTINGS_CHANGED',
       'SKILL_TOO_LONG',
       'TOO_MANY_SKILLS',
       'INVALID_CREDENTIALS',
@@ -60,6 +71,30 @@ describe('errorMessage', () => {
     const messages = codes.map((code) => errorMessage(httpError(409, code)));
     expect(messages).not.toContain(generic);
     expect(new Set(messages).size).toBe(codes.length);
+  });
+
+  it('counts one hour and one day in the singular', () => {
+    const told = (code: string) =>
+      errorMessage(new HttpErrorResponse({ status: 422, error: { code, limit: 1 } }));
+    expect(told('ENTRY_DAILY_LIMIT_EXCEEDED')).toMatch(/ 1 ora al giorno\.$/);
+    expect(told('ENTRY_DEADLINE_EXPIRED')).toMatch(/ entro 1 giorno dalla sua data\.$/);
+  });
+
+  it.each([
+    ['ENTRY_DAILY_LIMIT_EXCEEDED', 1, 'Si può registrare al massimo 1 ora al giorno.'],
+    ['ENTRY_DAILY_LIMIT_EXCEEDED', 8, 'Si possono registrare al massimo 8 ore al giorno.'],
+    ['ENTRY_DAILY_LIMIT_EXCEEDED', null, 'La giornata supera il massimo di ore al giorno.'],
+    [
+      'ENTRY_DEADLINE_EXPIRED',
+      7,
+      'Il termine è scaduto: una giornata si inserisce entro 7 giorni dalla sua data.',
+    ],
+    ['ENTRY_DEADLINE_EXPIRED', 0, 'Si può inserire solo la giornata di oggi.'],
+    ['ENTRY_DEADLINE_EXPIRED', '7', 'Il termine per inserire questa giornata è scaduto.'],
+  ])('tells the number of the rule %s: %s', (code, limit, message) => {
+    const errors = [{ field: 'date', code: 'VALUE_ERROR' }];
+    const error = { code, limit, errors, detail: 'Altro' };
+    expect(errorMessage(new HttpErrorResponse({ status: 422, error }))).toBe(message);
   });
 
   it('prefers the code to the status', () => {
@@ -130,32 +165,39 @@ describe('query', () => {
 });
 
 describe('permissions', () => {
-  const roles: Role[] = ['STUDENT', 'PROFESSOR', 'COMPANY', 'ADMIN'];
+  const roles: Role[] = ['TRAINEE', 'PROMOTER_TUTOR', 'HOST_TUTOR', 'ADMIN'];
 
-  it('lets students and professors write the register, and the company approve the days', () => {
-    expect(roles.filter(canWriteRegister)).toEqual(['STUDENT', 'PROFESSOR']);
-    expect(roles.filter(canApproveDays)).toEqual(['COMPANY']);
+  it('lets trainees and promoter tutors write the register, and host tutors approve the days', () => {
+    expect(roles.filter(canWriteRegister)).toEqual(['TRAINEE', 'PROMOTER_TUTOR']);
+    expect(roles.filter(canApproveDays)).toEqual(['HOST_TUTOR']);
   });
 
-  it('lets companies and admins manage the offers', () => {
-    expect(roles.filter(canManageOffers)).toEqual(['COMPANY', 'ADMIN']);
+  it('lets host tutors and admins manage the offers', () => {
+    expect(roles.filter(canManageOffers)).toEqual(['HOST_TUTOR', 'ADMIN']);
+  });
+
+  const statuses: InternshipStatus[] = [
+    'PENDING_HOST',
+    'PENDING_PROMOTER',
+    'ACTIVE',
+    'REJECTED',
+    'CANCELLED',
+    'COMPLETED',
+    'INTERRUPTED',
+  ];
+
+  it('opens the register once the internship has started, and a request can be withdrawn before', () => {
+    expect(statuses.filter(isWaiting)).toEqual(['PENDING_HOST', 'PENDING_PROMOTER']);
+    expect(statuses.filter(hasStarted)).toEqual(['ACTIVE', 'COMPLETED', 'INTERRUPTED']);
   });
 
   it('gives each step of a request to one role only', () => {
-    const statuses: InternshipStatus[] = [
-      'PENDING_PROFESSOR',
-      'PENDING_COMPANY',
-      'ACTIVE',
-      'REJECTED',
-      'CANCELLED',
-      'COMPLETED',
-    ];
     const allowed = roles.flatMap((role) =>
       statuses.filter((status) => canDecide(role, status)).map((status) => [role, status]),
     );
     expect(allowed).toEqual([
-      ['PROFESSOR', 'PENDING_PROFESSOR'],
-      ['COMPANY', 'PENDING_COMPANY'],
+      ['PROMOTER_TUTOR', 'PENDING_PROMOTER'],
+      ['HOST_TUTOR', 'PENDING_HOST'],
     ]);
   });
 });

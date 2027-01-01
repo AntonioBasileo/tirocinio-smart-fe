@@ -1,6 +1,5 @@
 import { Component, input } from '@angular/core';
 import { Offer } from '../../core/models';
-import { LEVELS } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { StatusBadge } from '../../shared/status-badge';
 
@@ -11,19 +10,21 @@ import { StatusBadge } from '../../shared/status-badge';
   template: `
     <div>
       <h2>{{ offer().title }}</h2>
-      <p class="company muted">
+      <p class="hostOrganization muted">
         <app-icon name="building" />
         <span>
-          {{ offer().company.name }}
+          {{ offer().hostOrganization.name }}
           @if (offer().location) {
             · {{ offer().location }}
           }
         </span>
       </p>
+      <p class="muted">Tutor: {{ offer().hostTutor.firstName }} {{ offer().hostTutor.lastName }}</p>
     </div>
     <div class="tags">
-      <span class="tag">{{ levels[offer().degreeLevel] }}</span>
-      <span class="tag">{{ offer().requiredHours }} ore</span>
+      <span class="tag"
+        >{{ offer().requiredHours }} {{ offer().requiredHours === 1 ? 'ora' : 'ore' }}</span
+      >
       @if (offer().status === 'CLOSED') {
         <app-badge tone="off">Chiusa</app-badge>
       }
@@ -47,7 +48,7 @@ import { StatusBadge } from '../../shared/status-badge';
       gap: 10px;
       min-width: 0;
     }
-    .company {
+    .hostOrganization {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -60,5 +61,4 @@ import { StatusBadge } from '../../shared/status-badge';
 })
 export class OfferCard {
   readonly offer = input.required<Offer>();
-  protected readonly levels = LEVELS;
 }

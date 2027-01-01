@@ -36,12 +36,12 @@ describe('menu on a narrow window', () => {
 
   it.each<[Role, string[]]>([
     [
-      'STUDENT',
+      'TRAINEE',
       ['Notifiche', 'Tirocini', 'Registro presenze', 'Offerte', 'Per te IA', 'Proposte', 'Profilo'],
     ],
-    ['PROFESSOR', ['Notifiche', 'Tirocini', 'Studenti', 'Offerte', 'Proposte', 'Feedback']],
-    ['COMPANY', ['Notifiche', 'Tirocini', 'Offerte', 'Feedback']],
-    ['ADMIN', ['Notifiche', 'Aziende', 'Tirocini', 'Offerte', 'Utenti']],
+    ['PROMOTER_TUTOR', ['Notifiche', 'Tirocini', 'Tirocinanti', 'Offerte', 'Proposte', 'Feedback']],
+    ['HOST_TUTOR', ['Notifiche', 'Tirocini', 'Offerte', 'Feedback']],
+    ['ADMIN', ['Notifiche', 'Soggetti ospitanti', 'Tirocini', 'Offerte', 'Utenti', 'Impostazioni']],
   ])('has every page of %s', async (role, pages) => {
     const { page } = await openMenu(role);
     const links = [...page.root.querySelectorAll(`${MENU} a`)];

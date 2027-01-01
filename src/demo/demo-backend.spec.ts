@@ -89,7 +89,7 @@ describe('back end of the demo', () => {
   const person = (name: string) => ({
     firstName: name,
     lastName: 'Prova',
-    email: `${name}.${next++}@studenti.unisa.it`.toLowerCase(),
+    email: `demo-${name}-${next++}@studenti.unisa.it`.toLowerCase(),
   });
 
   async function newProfessor(): Promise<ManagedUser> {
@@ -528,7 +528,7 @@ describe('back end of the demo', () => {
       const users = await send<Page<ManagedUser>>('GET', '/users?size=100');
       expect(JSON.stringify(users)).not.toContain(one.temporaryPassword);
 
-      await enter('m.rossi@studenti.unisa.it');
+      await enter('demo-studente-1@studenti.unisa.it');
       expect(await refusal('POST', '/users', { ...person('Altro'), role: 'ADMIN' })).toBe('403');
       expect(await refusal('POST', `/users/${one.user.id}/temporary-password`)).toBe('403');
     });
@@ -594,7 +594,7 @@ describe('back end of the demo', () => {
 
     it('is ready for the student of the first access', async () => {
       // As the demo starts: the test of the pages, which may have run before, uses that password.
-      const email = 'c.conte@studenti.unisa.it';
+      const email = 'demo-studente-4@studenti.unisa.it';
       const seeded = demoData().users.find((user) => user.email === email);
       expect(seeded).toMatchObject({ role: 'STUDENT', mustChangePassword: true });
       expect(Date.parse(seeded!.temporaryPasswordExpiresAt!)).toBeGreaterThan(Date.now());
@@ -819,7 +819,7 @@ describe('back end of the demo', () => {
     await enter(ADMIN);
     const erase = (confirmEmail: string) => refusal('POST', `/users/${id}/erase`, { confirmEmail });
     expect(await refusal('POST', `/users/${professor.id}/erase`, {})).toBe('409 NOT_A_STUDENT');
-    expect(await erase('altro@studenti.unisa.it')).toBe('422 CONFIRMATION_MISMATCH');
+    expect(await erase('demo-studente-9@studenti.unisa.it')).toBe('422 CONFIRMATION_MISMATCH');
     expect(await erase(active.student)).toBe('409 STUDENT_HAS_ACTIVE_INTERNSHIP');
     await send('POST', `/internships/${active.id}/interrupt`, { reason: 'Motivo' });
     expect(await erase(active.student.toUpperCase())).toBe('accepted');

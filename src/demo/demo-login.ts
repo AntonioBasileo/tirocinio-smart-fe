@@ -11,7 +11,7 @@ import { DemoLoginForm } from '../app/app.config';
 const ANY_PASSWORD = 'demo-senza-password';
 
 const PROFILES = [
-  { label: 'Studente', email: 'm.rossi@studenti.unisa.it' },
+  { label: 'Studente', email: 'demo-studente-1@studenti.unisa.it' },
   { label: 'Professore', email: 'a.bianchi@unisa.example' },
   { label: 'Azienda', email: 'hr@techsalerno.example' },
   { label: 'Admin', email: 'admin@unisa.example' },

@@ -29,7 +29,7 @@ const giulia = {
   id: 's-2',
   firstName: 'Giulia',
   lastName: 'Ferrara',
-  email: 'g.ferrara@studenti.unisa.it',
+  email: 'demo-studente-2@studenti.unisa.it',
 };
 const internships = (status: InternshipStatus): Internship[] => [
   internship({ status }),

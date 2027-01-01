@@ -50,13 +50,19 @@ const otherDelegate = user(
   'hr@cloudcampania.example',
   'c-2',
 );
-const mario = user('u-mario', 'STUDENT', 'Mario', 'Rossi', 'm.rossi@studenti.unisa.it');
-const giulia = user('u-giulia', 'STUDENT', 'Giulia', 'Ferrara', 'g.ferrara@studenti.unisa.it');
-const luca = user('u-luca', 'STUDENT', 'Luca', 'Marino', 'l.marino@studenti.unisa.it');
+const mario = user('u-mario', 'STUDENT', 'Mario', 'Rossi', 'demo-studente-1@studenti.unisa.it');
+const giulia = user(
+  'u-giulia',
+  'STUDENT',
+  'Giulia',
+  'Ferrara',
+  'demo-studente-2@studenti.unisa.it',
+);
+const luca = user('u-luca', 'STUDENT', 'Luca', 'Marino', 'demo-studente-3@studenti.unisa.it');
 
 /** Added by an administrator, and not signed in yet. */
 const chiara: ManagedUser = {
-  ...user('u-chiara', 'STUDENT', 'Chiara', 'Conte', 'c.conte@studenti.unisa.it'),
+  ...user('u-chiara', 'STUDENT', 'Chiara', 'Conte', 'demo-studente-4@studenti.unisa.it'),
   mustChangePassword: true,
   temporaryPasswordExpiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
 };

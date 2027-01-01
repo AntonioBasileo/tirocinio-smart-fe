@@ -90,7 +90,7 @@ describe('demo', () => {
 
   it('locks the professor of a student with an open internship, but not the skills', async () => {
     const page = await TestPage.openDemo('/accedi');
-    await openProfile(page, 'l.marino@studenti.unisa.it');
+    await openProfile(page, 'demo-studente-3@studenti.unisa.it');
     await page.fill(PROFESSOR, '');
     await page.click('Salva');
     await page.see('Non puoi cambiare professore con un tirocinio in corso o in attesa.');
@@ -134,12 +134,12 @@ describe('demo', () => {
     await page.see('Da leggere: 0');
 
     page.root.querySelector<HTMLAnchorElement>('a[href="/utenti"]')!.click();
-    await page.see('m.rossi@studenti.unisa.it');
+    await page.see('demo-studente-1@studenti.unisa.it');
     await page.click('Nuovo utente');
     await page.see('Bianchi Anna');
     await page.fill('Nome', 'Prova');
     await page.fill('Cognome', 'Nuova');
-    await page.fill('Email', 'p.nuova@studenti.unisa.it');
+    await page.fill('Email', 'demo-studente-5@studenti.unisa.it');
     await page.fill('Matricola', '0512100009');
     await page.fill('Professore (facoltativo)', 'u-prof');
     await page.click('Crea utente');
@@ -148,13 +148,15 @@ describe('demo', () => {
     expect(temporary).toHaveLength(16);
     await page.click('Ho finito');
     // The users of the other tests may fill the first page.
-    await page.fill('Cerca utenti', 'p.nuova');
+    await page.fill('Cerca utenti', 'demo-studente-5');
     await vi.waitFor(() =>
-      expect(page.block('p.nuova@studenti.unisa.it').textContent).toContain('Password provvisoria'),
+      expect(page.block('demo-studente-5@studenti.unisa.it').textContent).toContain(
+        'Password provvisoria',
+      ),
     );
     await leave(page);
 
-    await page.fill('Email', 'p.nuova@studenti.unisa.it');
+    await page.fill('Email', 'demo-studente-5@studenti.unisa.it');
     await page.fill('Password', temporary);
     await page.click('Accedi');
     await page.see('Scegli la tua password');

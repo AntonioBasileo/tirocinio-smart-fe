@@ -43,7 +43,7 @@ import { Logo } from '../../shared/logo';
                 class="input"
                 type="email"
                 autocomplete="username"
-                placeholder="nome.cognome@studenti.unisa.it"
+                placeholder="nome-utente@studenti.unisa.it"
                 [formField]="form.email"
               />
             </div>

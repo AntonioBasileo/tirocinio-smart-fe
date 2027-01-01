@@ -791,7 +791,7 @@ describe('first access', () => {
   it('that has no answer is given up, says what to try and can be sent again', async () => {
     freezeTime();
     const page = await TestPage.open('/accedi', null);
-    await page.fill('Email', 'm.rossi@studenti.unisa.it');
+    await page.fill('Email', 'demo-studente-1@studenti.unisa.it');
     await page.fill('Password', TEMPORARY);
     await page.click('Accedi');
     await page.fail('POST', '/api/auth/login', 403, 'PASSWORD_CHANGE_REQUIRED');

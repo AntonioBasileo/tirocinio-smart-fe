@@ -5,7 +5,7 @@ describe('login of the demo', () => {
   const GROUP = 'Modalità dimostrativa: entra come';
   const ROLES = ['Studente', 'Professore', 'Azienda', 'Admin'];
   const EMAILS = [
-    'm.rossi@studenti.unisa.it',
+    'demo-studente-1@studenti.unisa.it',
     'a.bianchi@unisa.example',
     'hr@techsalerno.example',
     'admin@unisa.example',
@@ -141,7 +141,7 @@ describe('login of the demo', () => {
     const { page } = await open(false);
     await page.click('Primo accesso');
     await page.see('Scegli la tua password');
-    expect(page.field('Email').value).toBe('c.conte@studenti.unisa.it');
+    expect(page.field('Email').value).toBe('demo-studente-4@studenti.unisa.it');
     expect(page.field('Password provvisoria').value).not.toBe('');
     expect(page.field('Nuova password').value).toBe('');
     expect(page.field('Ripeti la nuova password').value).toBe('');

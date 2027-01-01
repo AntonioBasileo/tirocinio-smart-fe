@@ -171,7 +171,7 @@ describe('students of the professor', () => {
   it('are shown with their skills and the suggestions of the AI', async () => {
     const page = await TestPage.open('/studenti', 'PROFESSOR');
     await page.reply('GET', '/api/students', pageOf([student()]));
-    await page.see('m.rossi@studenti.unisa.it · 0512100001 · Triennale');
+    await page.see('demo-studente-1@studenti.unisa.it · 0512100001 · Triennale');
     await page.click('Offerte suggerite dall’IA per Mario Rossi');
     await page.reply('GET', '/api/students/s-1/recommendations', ready());
     await page.see('Affinità 87%');

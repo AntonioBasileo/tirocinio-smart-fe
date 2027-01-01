@@ -279,7 +279,7 @@ describe('management of the users', () => {
     role: 'STUDENT',
     firstName: 'Mario',
     lastName: 'Rossi',
-    email: 'm.rossi@studenti.unisa.it',
+    email: 'demo-studente-1@studenti.unisa.it',
     studentNumber: '0512100001',
   });
 
@@ -456,20 +456,20 @@ describe('management of the users', () => {
     const page = await open(mario);
     await page.click(/^Elimina/);
     expect(page.dialog!.textContent).toContain('L’operazione è irreversibile.');
-    const label = 'Per confermare, scrivi l’email m.rossi@studenti.unisa.it';
+    const label = 'Per confermare, scrivi l’email demo-studente-1@studenti.unisa.it';
     expect(page.field(label).value).toBe('');
     await page.click('Elimina definitivamente');
     expect(page.alerts()).toEqual(['Scrivi l’email dello studente.']);
-    await page.fill(label, 'l.rossi@studenti.unisa.it');
+    await page.fill(label, 'demo-studente-2@studenti.unisa.it');
     await page.click('Elimina definitivamente');
     expect(page.alerts()).toEqual(['L’email non coincide.']);
     expect(page.pendingRequests()).toEqual([]);
 
-    await page.fill(label, 'M.Rossi@studenti.unisa.it');
+    await page.fill(label, 'Demo-Studente-1@studenti.unisa.it');
     await page.click('Elimina definitivamente');
     const path = '/api/users/s-1/erase';
     const { request } = await page.fail('POST', path, 409, 'STUDENT_HAS_ACTIVE_INTERNSHIP');
-    expect(request.body).toEqual({ confirmEmail: 'M.Rossi@studenti.unisa.it' });
+    expect(request.body).toEqual({ confirmEmail: 'Demo-Studente-1@studenti.unisa.it' });
     await page.see('Lo studente ha un tirocinio attivo e non si può eliminare.');
     await page.click('Elimina definitivamente');
     await page.reply('POST', path, null);

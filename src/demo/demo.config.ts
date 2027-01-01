@@ -29,7 +29,7 @@ export const demoConfig: ApplicationConfig = {
       useValue: {
         beforeForm: DemoProfiles,
         firstAccess: {
-          email: 'c.conte@studenti.unisa.it',
+          email: 'demo-studente-4@studenti.unisa.it',
           temporaryPassword: DEMO_TEMPORARY_PASSWORD,
         },
       },

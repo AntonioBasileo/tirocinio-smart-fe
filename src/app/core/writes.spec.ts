@@ -47,7 +47,7 @@ const HOURS = '/api/settings/internship-hours';
 const anna = managed('PROFESSOR', { id: 'p-1', email: 'anna@example.test' });
 const mario = managed('STUDENT', {
   id: 's-1',
-  email: 'm.rossi@studenti.unisa.it',
+  email: 'demo-studente-1@studenti.unisa.it',
   studentNumber: '0512100001',
 });
 const company = {

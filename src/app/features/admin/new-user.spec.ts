@@ -4,7 +4,11 @@ import { TestPage } from '../../../testing/page';
 const USERS = '/api/users';
 const PROFESSORS = '/api/professors';
 const verdi = { id: 'p-2', firstName: 'Luca', lastName: 'Verdi' };
-const PERSON = { firstName: 'Mario', lastName: 'Rossi', email: 'm.rossi@studenti.unisa.it' };
+const PERSON = {
+  firstName: 'Mario',
+  lastName: 'Rossi',
+  email: 'demo-studente-1@studenti.unisa.it',
+};
 
 /** The window, before the professors have been read. */
 async function openWindow() {
@@ -124,12 +128,14 @@ describe('new user', () => {
   });
 
   it.each([
-    'm.rossi@gmail.com',
-    'm.rossi@unisa.it',
-    'm.rossi@studenti.unisa.it.example.com',
-    'm.rossi@altri-studenti.unisa.it',
-    'm.rossi@x.studenti.unisa.it',
-    'm.rossi@studentixunisa.it',
+    'demo-studente-1@example.com',
+    'demo-studente-1@unisa.it',
+    'demo-studente-1@studenti.unisa.it.example.com',
+    'demo-studente-1@altri-studenti.unisa.it',
+    'demo-studente-1@x.studenti.unisa.it',
+    // Neither dot stands for any character.
+    'demo-studente-1@studentixunisa.it',
+    'demo-studente-1@studenti.unisaxit',
   ])('cannot be a student with the address %s', async (email) => {
     const page = await open();
     await fillStudent(page, email);
@@ -139,7 +145,7 @@ describe('new user', () => {
     expect(page.pendingRequests()).toEqual([]);
   });
 
-  it.each(['m.rossi@example.com@studenti.unisa.it', '@studenti.unisa.it'])(
+  it.each(['demo-studente-1@example.com@studenti.unisa.it', '@studenti.unisa.it'])(
     'cannot have the address %s, which is not one',
     async (email) => {
       const page = await open();
@@ -152,10 +158,10 @@ describe('new user', () => {
 
   it('can be a student whose address has capital letters', async () => {
     const page = await open();
-    await fillStudent(page, 'M.Rossi@STUDENTI.unisa.it');
+    await fillStudent(page, 'Demo-Studente-1@STUDENTI.unisa.it');
     await page.click('Crea utente');
     expect((await page.request('POST', USERS)).request.body).toMatchObject({
-      email: 'M.Rossi@STUDENTI.unisa.it',
+      email: 'Demo-Studente-1@STUDENTI.unisa.it',
     });
   });
 

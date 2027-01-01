@@ -67,7 +67,7 @@ describe('login', () => {
     [429, 'TOO_MANY_REQUESTS', 'Troppi tentativi. Riprova più tardi.'],
   ])('stays there after a %i %s', async (status, code, message) => {
     const page = await TestPage.open('/accedi', null);
-    await page.fill('Email', 'm.rossi@studenti.unisa.it');
+    await page.fill('Email', 'demo-studente-1@studenti.unisa.it');
     await page.fill('Password', TEMPORARY);
     await page.click('Accedi');
     await page.fail('POST', LOGIN, status, code);
@@ -77,12 +77,12 @@ describe('login', () => {
     expect(TestBed.inject(Session).takeFirstAccess()).toBeNull();
     // It can be tried again.
     expect(page.button('Accedi').disabled).toBe(false);
-    expect(page.field('Email').value).toBe('m.rossi@studenti.unisa.it');
+    expect(page.field('Email').value).toBe('demo-studente-1@studenti.unisa.it');
   });
 });
 
 describe('first access with a temporary password', () => {
-  const EMAIL = 'm.rossi@studenti.unisa.it';
+  const EMAIL = 'demo-studente-1@studenti.unisa.it';
   const OWN = 'una-mia-password';
   const NEW = 'Nuova password';
   const REPEAT = 'Ripeti la nuova password';
